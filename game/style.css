@@ -146,23 +146,23 @@ html, body {
 
 #sub {
   position: absolute; z-index: 5;
-  left: calc(14px + env(safe-area-inset-left));
-  right: calc(14px + env(safe-area-inset-right));
-  bottom: calc(104px + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, rgba(30,19,9,.96), rgba(14,9,5,.97));
+  left: calc(22px + env(safe-area-inset-left));
+  right: calc(22px + env(safe-area-inset-right));
+  bottom: calc(132px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(30,19,9,.94), rgba(14,9,5,.96));
   border: 1px solid rgba(214,168,90,.3);
   border-right: 3px solid var(--gold);
-  border-radius: 14px;
-  padding: 12px 14px 13px;
+  border-radius: 12px;
+  padding: 9px 12px 10px;
   box-shadow: 0 14px 30px rgba(0,0,0,.55);
   transition: opacity .18s ease, transform .18s ease;
 }
 #subWho {
-  font-family: 'Kufi', sans-serif; font-size: 12px; color: var(--gold);
-  margin-bottom: 6px; letter-spacing: .02em;
+  font-family: 'Kufi', sans-serif; font-size: 11px; color: var(--gold);
+  margin-bottom: 3px; letter-spacing: .02em;
 }
 #subText {
-  font-size: 16px; line-height: 1.62; color: #f4e6cd;
+  font-size: 14.5px; line-height: 1.5; color: #f4e6cd;
   font-weight: 400;
 }
 
@@ -388,7 +388,9 @@ html, body {
    ============================================================ */
 
 @media (orientation: landscape) {
-  #sub { bottom: calc(78px + env(safe-area-inset-bottom)); left: 20%; right: 20%; }
+  #sub { bottom: calc(10px + env(safe-area-inset-bottom)); left: 24%; right: 24%; padding: 7px 11px 8px; }
+  #subText { font-size: 13px; line-height: 1.45; }
+  #subWho { font-size: 10px; margin-bottom: 2px; }
   #micBtn { width: 54px; height: 54px; bottom: calc(14px + env(safe-area-inset-bottom)); }
   #actionBtn { height: 54px; bottom: calc(14px + env(safe-area-inset-bottom)); }
   #micwrap { bottom: calc(78px + env(safe-area-inset-bottom)); width: 168px; }

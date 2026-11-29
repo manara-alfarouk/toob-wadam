@@ -17,7 +17,7 @@
 ## نزّل اللعبة على تليفونك
 
 1. افتح اللينك ده من تليفونك:
-   **https://github.com/manara-alfarouk/toob-wadam/releases/download/v1.8/aldam-walfaraena-1.8.apk**
+   **https://github.com/manara-alfarouk/toob-wadam/releases/download/v1.9/aldam-walfaraena-1.9.apk**
 2. التليفون هيقولك «الملف ده ممكن يضر جهازك» — ده بيحصل مع أي تطبيق مش من جوجل بلاي.
    دوس **تنزيل** (Download anyway).
 3. افتح الملف من شريط التنزيلات. أول مرة هيسألك تسمح بالتثبيت من المصدر ده → **اسمح**.

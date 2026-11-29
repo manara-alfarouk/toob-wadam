@@ -159,6 +159,62 @@ if (LOW) {
   renderer.setPixelRatio(1);
 }
 
+// خامات بسيطة مرسومة بالكود: رمل، طوب لِبِن، بياض، حجر
+// (كانفس صغير ١٢٨×١٢٨ وبيتكرر — مش صور ومش تحميل من النت)
+function makeTex(kind, rx, ry) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g2 = c.getContext('2d');
+  let seed = 7;
+  const rnd = function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+
+  if (kind === 'sand') {
+    g2.fillStyle = '#c09655';
+    g2.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 900; i++) {
+      const a = 0.05 + rnd() * 0.09;
+      g2.fillStyle = rnd() > 0.5 ? 'rgba(255,232,190,' + a + ')' : 'rgba(120,86,44,' + a + ')';
+      g2.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 2, 1 + rnd() * 2);
+    }
+  } else if (kind === 'brick') {
+    g2.fillStyle = '#a9713f';
+    g2.fillRect(0, 0, 128, 128);
+    for (let row = 0; row < 8; row++) {
+      const y = row * 16;
+      const off = (row % 2) * 16;
+      for (let col = -1; col < 5; col++) {
+        const x = col * 32 + off;
+        g2.fillStyle = 'rgba(0,0,0,.10)';
+        g2.fillRect(x, y, 31, 15);
+        g2.fillStyle = 'rgba(255,220,170,.06)';
+        g2.fillRect(x + 1, y + 1, 29, 2);
+        if (rnd() > 0.86) { g2.fillStyle = 'rgba(60,38,18,.55)'; g2.fillRect(x + 4, y + 3, 12, 10); }
+      }
+      g2.fillStyle = 'rgba(120,84,48,.55)';
+      g2.fillRect(0, y + 15, 128, 1);
+    }
+  } else if (kind === 'plaster') {
+    g2.fillStyle = '#f3ddb8';
+    g2.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 260; i++) {
+      g2.fillStyle = 'rgba(180,150,110,' + (0.04 + rnd() * 0.06) + ')';
+      g2.fillRect(rnd() * 128, rnd() * 128, 2 + rnd() * 5, 1 + rnd() * 3);
+    }
+  } else {
+    g2.fillStyle = '#a89c88';
+    g2.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 420; i++) {
+      g2.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(60,50,40,.07)';
+      g2.fillRect(rnd() * 128, rnd() * 128, 2, 2);
+    }
+  }
+
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx || 1, ry || 1);
+  return t;
+}
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(C.sky);
 scene.fog = new THREE.Fog(0xd6bb92, 30, 95);
@@ -184,7 +240,7 @@ scene.add(new THREE.AmbientLight(0xffc98a, 0.18));
 // الأرض
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(140, 140),
-  new THREE.MeshStandardMaterial({ color: C.sand, roughness: 1 })
+  new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeTex('sand', 26, 26), roughness: 1 })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
@@ -202,7 +258,7 @@ function solid(x, z, w, d) { SOLIDS.push({ x: x, z: z, hw: w / 2, hd: d / 2 }); 
 function addWall(x, z, w, d, h) {
   const m = new THREE.Mesh(
     new THREE.BoxGeometry(w, h, d),
-    new THREE.MeshStandardMaterial({ color: C.mudbrick, roughness: .95 })
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeTex('brick', Math.max(2, w / 2), Math.max(2, h / 2)), roughness: .95 })
   );
   m.position.set(x, h / 2, z);
   m.castShadow = true;
@@ -267,7 +323,7 @@ function box(w, h, d, mat, x, y, z, ry) {
 /* ---------- أرضية الساحة: بلاط مختلف عن الرمل ---------- */
 const court = new THREE.Mesh(
   new THREE.BoxGeometry(38, 0.12, 34),
-  cityMat(0xbf9457)
+  new THREE.MeshStandardMaterial({ color: 0xd8b27a, map: makeTex('sand', 9, 8), roughness: .95 })
 );
 court.position.set(0, 0.07, -1);
 court.receiveShadow = true;
@@ -275,6 +331,10 @@ city.add(court);
 
 /* ---------- السور والباب ---------- */
 const WALL_H = 4.5;
+// حافة السور من فوق: شريط أغمق بيدّي السماك
+box(40, 0.35, 1.5, MAT_MUD_DARK, 0, 3.55, -18);
+box(1.5, 0.35, 40, MAT_MUD_DARK, -19, 3.55, 0);
+box(1.5, 0.35, 40, MAT_MUD_DARK, 19, 3.55, 0);
 // السور الأمامي فيه فتحة الباب في النص
 box(14, WALL_H, 1.2, MAT_MUD, -11, WALL_H / 2, 18);
 box(14, WALL_H, 1.2, MAT_MUD, 11, WALL_H / 2, 18);
@@ -358,6 +418,83 @@ stallXs.forEach(function (x, k) {
   solid(p[0], p[1], 2.6, 2.0);
 });
 
+/* ---------- الأرض معمورة: حصى، قش، سلال، جرة ميه، حبل، آثار أقدام ---------- */
+const litter = new THREE.Group();
+scene.add(litter);
+
+function scatter(n, make) {
+  let seed = 21;
+  const rnd = function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  for (let i = 0; i < n; i++) {
+    const x = -17 + rnd() * 34;
+    const z = -15 + rnd() * 31;
+    make(x, z, rnd);
+  }
+}
+
+// حصى
+scatter(26, function (x, z, rnd) {
+  const st = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16 + rnd() * 0.22, 0.12 + rnd() * 0.1, 0.16 + rnd() * 0.2),
+    cityMat(0x9a8a72)
+  );
+  st.position.set(x, 0.12, z);
+  st.rotation.y = rnd() * 3;
+  st.castShadow = true;
+  litter.add(st);
+});
+
+// قش وقطع خشب ملقية
+scatter(16, function (x, z, rnd) {
+  const st = new THREE.Mesh(
+    new THREE.BoxGeometry(0.7 + rnd() * 0.7, 0.05, 0.09),
+    cityMat(0xb99b5e)
+  );
+  st.position.set(x, 0.1, z);
+  st.rotation.y = rnd() * 3;
+  st.castShadow = true;
+  litter.add(st);
+});
+
+// بقع رمل بلون تاني
+scatter(9, function (x, z, rnd) {
+  const patch = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.2 + rnd() * 1.6, 1.2 + rnd() * 1.6, 0.04, 9),
+    cityMat(0xcda769)
+  );
+  patch.position.set(x, 0.09, z);
+  patch.receiveShadow = true;
+  litter.add(patch);
+});
+
+// سلال
+[[-3.2, 6.4], [4.6, -2.2], [-8.5, -6.5], [11.2, 6.8]].forEach(function (q) {
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.44, 9), cityMat(0xb08348));
+  b.position.set(q[0], 0.22, q[1]);
+  b.castShadow = true;
+  litter.add(b);
+});
+
+// جرة ميه كبيرة
+const bigJar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.46, 0.9, 10), cityMat(0x8d5a2b));
+bigJar.position.set(-5.8, 0.45, 9.4);
+bigJar.castShadow = true;
+litter.add(bigJar);
+
+// حبل ملفوف
+const rope = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.06, 6, 14), cityMat(0xa98a55));
+rope.position.set(7.4, 0.09, -6.4);
+rope.rotation.x = Math.PI / 2;
+litter.add(rope);
+
+// آثار أقدام على مسار الشغل
+for (let i = 0; i < 14; i++) {
+  const f = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.26), cityMat(0xa8834b));
+  f.position.set(-0.4 + (i % 2) * 0.34, 0.1, 6 - i * 0.55);
+  f.rotation.y = 0.1;
+  litter.add(f);
+}
+
 /* ---------- بيوت لِبِن على الشمال (خلفية المدينة) ---------- */
 [[-15, -4, 5, 4.2, 6], [-15.5, 4, 4.4, 3.6, 5], [-16, 11, 5.6, 4.6, 6.5]].forEach(function (h) {
   box(h[2], h[3], h[4], MAT_MUD, h[0], h[3] / 2, h[1]);
@@ -371,27 +508,47 @@ stallXs.forEach(function (x, k) {
 
 // هرم بعيد
 const pyramid = new THREE.Mesh(
-  new THREE.ConeGeometry(20, 17, 4),
+  new THREE.ConeGeometry(26, 23, 4),
   new THREE.MeshStandardMaterial({ color: 0xc9ab7c, roughness: 1 })
 );
 // جبال بعيدة في الخلف — سيلويت بسيط يقفل الأفق
 [
-  [-44, -56, 30, 24],
-  [8, -62, 42, 30],
-  [48, -54, 26, 20],
+  [-70, -120, 26, 16],
+  [-6, -134, 34, 20],
+  [62, -122, 22, 14],
 ].forEach(function (m) {
   const hill = new THREE.Mesh(
     new THREE.ConeGeometry(m[2], m[3], 4),
-    new THREE.MeshStandardMaterial({ color: 0x7a5b3a, roughness: 1, flatShading: true })
+    new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 1, flatShading: true })
   );
   hill.position.set(m[0], m[3] / 2 - 1, m[1]);
   hill.rotation.y = Math.PI / 4;
   scene.add(hill);
 });
 
-pyramid.position.set(26, 9, -52);
-pyramid.rotation.y = Math.PI / 4;
+pyramid.position.set(-30, 11, -92);
+pyramid.rotation.y = Math.PI / 4 + 0.35;
 scene.add(pyramid);
+
+// وش تاني أغمق شوية عشان الهرم يبان له جسم مش مثلث مسطح
+const pyramidShade = new THREE.Mesh(
+  new THREE.ConeGeometry(26.2, 22.8, 4),
+  new THREE.MeshStandardMaterial({ color: 0x9c8258, roughness: 1, transparent: true, opacity: 0.55, side: THREE.BackSide })
+);
+pyramidShade.position.copy(pyramid.position);
+pyramidShade.rotation.y = pyramid.rotation.y;
+scene.add(pyramidShade);
+
+// هرمين صغيرين جنبه (زي الجيزة) — بيدّوا إحساس بالمسافة
+[[-30, -96, 12, 10], [-2, -104, 9, 7]].forEach(function (q) {
+  const m = new THREE.Mesh(
+    new THREE.ConeGeometry(q[2], q[3], 4),
+    new THREE.MeshStandardMaterial({ color: 0xc2a679, roughness: 1 })
+  );
+  m.position.set(q[0], q[3] / 2 - 1, q[1]);
+  m.rotation.y = Math.PI / 4 + 0.3;
+  scene.add(m);
+});
 
 // مسلة
 const obelisk = new THREE.Mesh(
@@ -472,18 +629,47 @@ function makePerson(opts) {
   const hair = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.17, 0.52), hairMat);
   hair.position.y = 1.6;
   g.add(hair);
-  const fringe = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.1, 0.09), hairMat);
-  fringe.position.set(0, 1.53, 0.24);
-  g.add(fringe);
 
-  // عينين وبق قدام وشه
+  // غطاء راس حسب الدور: الحارس عصابة، الوزير تاج طويل، العبد شعره وبس
+  if (opts.head === 'guard') {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.1, 0.54), flat(0x2f4470));
+    band.position.y = 1.57;
+    g.add(band);
+    const flapL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.2), flat(0x2f4470));
+    flapL.position.set(-0.27, 1.42, 0.06);
+    g.add(flapL);
+    const flapR = flapL.clone();
+    flapR.position.x = 0.27;
+    g.add(flapR);
+  } else if (opts.head === 'vizier') {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.42, 8), flat(0x3b1f5e));
+    cap.position.y = 1.78;
+    g.add(cap);
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.1), flat(0xd6a85a));
+    tip.position.y = 2.02;
+    g.add(tip);
+  } else {
+    const fringe = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.08), hairMat);
+    fringe.position.set(0, 1.55, 0.25);
+    g.add(fringe);
+  }
+
+  // وش: بياض عين وسوادها، مناخير، وبق
+  const whiteMat = flat(0xf7f0e2);
+  const mouthMat = flat(0x5e2a20);
   [-1, 1].forEach((side) => {
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.04), darkMat);
-    eye.position.set(side * 0.12, 1.44, 0.25);
-    g.add(eye);
+    const white = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.03), whiteMat);
+    white.position.set(side * 0.13, 1.45, 0.252);
+    g.add(white);
+    const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.03), darkMat);
+    pupil.position.set(side * 0.13, 1.44, 0.268);
+    g.add(pupil);
   });
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.05, 0.04), darkMat);
-  mouth.position.set(0, 1.29, 0.25);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.11, 0.09), flat(0xd79a63));
+  nose.position.set(0, 1.37, 0.27);
+  g.add(nose);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.05, 0.03), mouthMat);
+  mouth.position.set(0, 1.27, 0.262);
   g.add(mouth);
 
   if (opts.crown) {
@@ -497,14 +683,15 @@ function makePerson(opts) {
   }
 
   if (opts.stick) {
+    // العصا ماسكة في الكف: بنحطها جوه مفصل الدراع نفسه عشان تتحرك معاه
     const stick = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6),
+      new THREE.CylinderGeometry(0.075, 0.065, 1.15, 7),
       new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 1, flatShading: true })
     );
-    stick.position.set(0.52, 1.0, 0.12);
-    stick.rotation.z = -0.22;
+    stick.position.set(0, -0.62, 0.16);
+    stick.rotation.x = -1.15;
     stick.castShadow = true;
-    g.add(stick);
+    limbs.arms[1].add(stick);
     g.userData.stick = stick;
   }
 
@@ -553,7 +740,7 @@ carriedBrick.castShadow = true;
 player.add(carriedBrick);
 
 // الحارس
-const guard = makePerson({ color: C.guard, bodyH: 1.3, stick: true });
+const guard = makePerson({ color: C.guard, bodyH: 1.3, stick: true, head: 'guard' });
 guard.position.set(-1.4, 0, 2.9);
 guard.rotation.y = 2.4;
 scene.add(guard);
@@ -584,13 +771,13 @@ baseSlab.receiveShadow = true;
 dropZone.add(baseSlab);
 
 // القائد
-const commander = makePerson({ color: C.commander, bodyH: 1.35, stick: true });
+const commander = makePerson({ color: C.commander, bodyH: 1.35, stick: true, head: 'guard' });
 commander.position.set(0, 0, -11);
 commander.visible = false;
 scene.add(commander);
 
 // الوزير
-const vizier = makePerson({ color: C.vizier, bodyH: 1.4, crown: true });
+const vizier = makePerson({ color: C.vizier, bodyH: 1.4, crown: true, head: 'vizier' });
 vizier.position.set(0, 0, -12);
 vizier.visible = false;
 scene.add(vizier);
@@ -647,12 +834,12 @@ for (let i = 0; i < 4; i++) makeSlave(i);
 const knife = new THREE.Group();
 {
   const blade = new THREE.Mesh(
-    new THREE.BoxGeometry(0.07, 0.46, 0.13),
+    new THREE.BoxGeometry(0.1, 0.5, 0.16),
     new THREE.MeshStandardMaterial({ color: 0xcfd3d6, metalness: .35, roughness: .45, flatShading: true })
   );
   blade.position.y = 0.24;
   const grip = new THREE.Mesh(
-    new THREE.BoxGeometry(0.09, 0.2, 0.11),
+    new THREE.BoxGeometry(0.12, 0.22, 0.14),
     new THREE.MeshStandardMaterial({ color: 0x5a3a1e, roughness: 1, flatShading: true })
   );
   grip.position.y = -0.1;
@@ -1401,8 +1588,7 @@ function stabGuard() {
   game.guardDead = true;
   game.kills++;
   Sound.hit();
-  guard.rotation.x = -1.45;
-  guard.position.y = 0.28;
+  startFall(guard);
   el.actionBtn.classList.add('hide');
   say('', 'الحارس وقع. ومحدش سأل عنه.', 4);
   // الزحمة بتتكلم في اللي حصل
@@ -1435,6 +1621,7 @@ function strike(enemy) {
   }
   game.enemyHp -= SETTINGS.strikeDamage;
   Sound.hit();
+  hitPerson(enemy, player.position.x, player.position.z, 0.6);
   enemy.position.x += (enemy.position.x - player.position.x) * 0.12;
   if (game.enemyHp <= 0) {
     game.enemyHp = 0;
@@ -1471,6 +1658,56 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 
 const clock = new THREE.Clock();
 let wallHeight = 0;
+
+// الضربة: ارتداد لورا + ارتجاف + وقعة
+const HIT_TIME = 0.45;
+
+function hitPerson(person, fromX, fromZ, power) {
+  if (!person || !person.userData) return;
+  const dx = person.position.x - fromX;
+  const dz = person.position.z - fromZ;
+  const d = Math.hypot(dx, dz) || 1;
+  person.userData.hitT = HIT_TIME;
+  person.userData.kx = (dx / d) * (power || 0.45);
+  person.userData.kz = (dz / d) * (power || 0.45);
+}
+
+// الوقعة: الحارس بيلف على ضهره على الأرض
+function startFall(person) {
+  person.userData.fallT = 0.5;
+}
+
+function updateHits(dt) {
+  const people = [player, guard, commander, vizier];
+  for (let i = 0; i < slaves.length; i++) people.push(slaves[i]);
+  for (let i = 0; i < crowd.length; i++) people.push(crowd[i].mesh);
+
+  for (let i = 0; i < people.length; i++) {
+    const p = people[i];
+    const u = p.userData;
+    if (!u) continue;
+
+    // وقعة
+    if (u.fallT > 0) {
+      u.fallT = Math.max(0, u.fallT - dt);
+      const k = 1 - u.fallT / 0.5;
+      p.rotation.x = -1.5 * k;
+      p.position.y = 0.05 + 0.23 * k;
+      if (u.fallT === 0) p.rotation.x = -1.5;
+      continue;
+    }
+
+    // ارتداد وارتجاف
+    if (u.hitT > 0) {
+      u.hitT = Math.max(0, u.hitT - dt);
+      const k = u.hitT / HIT_TIME;
+      p.position.x += u.kx * dt * 3.2 * k;
+      p.position.z += u.kz * dt * 3.2 * k;
+      p.rotation.z = Math.sin(k * 20) * 0.2 * k;
+      if (u.hitT === 0) p.rotation.z = 0;
+    }
+  }
+}
 
 // الناس مابتمشيش في بعض: كل واحد له جسم، ولو دخلوا في بعض بيتزقوا برّه
 const BODY_R = 0.62;
@@ -1575,6 +1812,9 @@ function update(dt) {
     separatePeople();
   }
 
+  /* ---- الضربات: ارتداد وارتجاف ---- */
+  updateHits(dt);
+
   /* ---- الزحمة: ناس بتمشي في مساراتها ---- */
   moveCrowd(dt);
 
@@ -1646,7 +1886,7 @@ function update(dt) {
     if (game.idleT === 0) game.guardMode = 'patrol';
 
     if (game.guardMode === 'beat') {
-      pushApart(guard.position, player.position, 1.3, 0.5, false);
+      pushApart(guard.position, player.position, 1.65, 0.5, false);
       guard.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
       if (dGuard > 1.8) {
         toPlayer.normalize();
@@ -1660,6 +1900,7 @@ function update(dt) {
           game.guardHitTimer = SETTINGS.stickEvery;
           swingStick(guard);
           Sound.hit();
+          hitPerson(player, guard.position.x, guard.position.z, 0.55);
           game.hp = Math.max(0, game.hp - SETTINGS.stickDamage);
           updateHud();
           if (game.hp <= 0) {
@@ -1699,7 +1940,7 @@ function update(dt) {
       commander.position.z += dir.z * 1.5 * dt;
       commander.rotation.y = Math.atan2(dir.x, dir.z);
     }
-    pushApart(commander.position, player.position, 1.3, 0.5, false);
+    pushApart(commander.position, player.position, 1.65, 0.5, false);
     game.enemyHitTimer -= dt;
     if (dist < 2.4 && game.enemyHitTimer <= 0) {
       game.enemyHitTimer = SETTINGS.enemyHitEvery;
@@ -1749,7 +1990,7 @@ function update(dt) {
       vizier.position.z += dir.z * 1.7 * dt;
       vizier.rotation.y = Math.atan2(dir.x, dir.z);
     }
-    pushApart(vizier.position, player.position, 1.3, 0.5, false);
+    pushApart(vizier.position, player.position, 1.65, 0.5, false);
     game.enemyHitTimer -= dt;
     if (dist < 2.4 && game.enemyHitTimer <= 0) {
       game.enemyHitTimer = SETTINGS.enemyHitEvery;
