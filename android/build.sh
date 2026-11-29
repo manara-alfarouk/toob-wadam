@@ -39,7 +39,7 @@ cp -r "$GAME"/index.html "$GAME"/style.css "$GAME"/game.js "$GAME"/vendor "$GAME
 "$BT/aapt2" compile --dir res -o res.zip
 "$BT/aapt2" link -o build/app-unsigned.apk -I "$AJ" \
   --manifest AndroidManifest.xml res.zip -A assets --java gen \
-  --min-sdk-version 21 --target-sdk-version 34 --version-code 12 --version-name 2.1
+  --min-sdk-version 21 --target-sdk-version 34 --version-code 13 --version-name 2.2
 
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ" -d classes \
   gen/com/manara/toobdam/R.java java/com/manara/toobdam/MainActivity.java

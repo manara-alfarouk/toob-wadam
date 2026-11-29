@@ -964,13 +964,18 @@ function updateBeat(dt) {
   };
 
   if (beat.state === 'arrive') {
-    if (walkTo(0, 6.2, 2.6)) {
+    // بيقف قدام اللاعب بـ2.3 متر، على الناحية اللي الكاميرا شايفاها (الكاميرا ورا اللاعب وبتبص لـ -z)
+    const tx = Math.max(-14.5, Math.min(14.5, player.position.x + 1.4));
+    const tz = Math.max(-12.5, Math.min(12.5, player.position.z - 2.0));
+    if (walkTo(tx, tz, 2.6)) {
       beat.state = 'beg';
       animateWalk(s, false, 0);
       // بيبص للاعب وهو بيتوسل، وبيوطّي نفسه
       s.rotation.y = Math.atan2(player.position.x - s.position.x, player.position.z - s.position.z);
       s.scale.set(1, 0.78, 1);
       s.rotation.x = 0.16;
+      // اللاعب بيلف ويبص له، عشان المشهد يبان
+      player.rotation.y = Math.atan2(s.position.x - player.position.x, s.position.z - player.position.z);
       say('عبد', pickVoiced(LINES.slavesBeg, LINES.slaves), 3.0);
       refreshGoal();
     }
@@ -988,10 +993,21 @@ function updateBeat(dt) {
       const pl = pickVoiced(LINES.player);
       if (pl) say('إنت', pl, 4);
       refreshGoal();
-      // الفصل اللي بعده يفتح
-      if (game.act === 1) setTimeout(function () { if (game.act === 1) startMission(); }, 3200);
+      // الفصل اللي بعده يفتح بعد ما الكلام يخلص (مش فوقه)
+      if (game.act === 1) afterSpeech(function () { if (game.act === 1) startMission(); });
     }
   }
+}
+
+// بينفّذ حاجة بعد ما طابور الكلام يفضى (أو بعد 9 ثواني كحد أقصى)
+function afterSpeech(fn) {
+  const t0 = performance.now();
+  const wait = function () {
+    const busy = Speech.cur || Speech.queue.length;
+    if (!busy || performance.now() - t0 > 15000) { fn(); return; }
+    setTimeout(wait, 200);
+  };
+  setTimeout(wait, 400);
 }
 
 // اللاعب بيشتم العبد الجديد: نفس كلام الحارس، بس المرة دي من بقه هو
@@ -1890,6 +1906,7 @@ function startFall(person) {
 
 function updateHits(dt) {
   const people = [player, guard, commander, vizier];
+  if (beat.slave) people.push(beat.slave);
   for (let i = 0; i < slaves.length; i++) people.push(slaves[i]);
   for (let i = 0; i < crowd.length; i++) people.push(crowd[i].mesh);
 
@@ -1937,6 +1954,8 @@ function separatePeople() {
   for (let i = 0; i < crowd.length; i++) {
     pushApart(p, crowd[i].mesh.position, BODY_R * 1.9, 0.6, true);
   }
+  // العبد الجديد كمان: ميمشيش في اللاعب
+  if (beat.slave) pushApart(p, beat.slave.position, BODY_R * 2, 0.65, true);
 }
 
 // بتزق أول واحد برّه التاني. لو both، الاتنين بيتزقوا.
