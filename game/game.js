@@ -30,19 +30,23 @@ const SETTINGS = {
   playerHp: 100,
   strikeDamage: 34,        // الضربة الواحدة
   enemyHitEvery: 1.5,      // كل قد إيه العدو بيضرب
+  idleLimit: 7,            // توقف كام ثانية قبل ما الحارس يزهق وييجي يضربك
+  stickEvery: 1.3,         // كل قد إيه العصاية بتنزل
+  stickDamage: 6,          // الضربة بتاخد كام من صحتك
 
   // ---------- الألوان ----------
   colors: {
     sky: 0x1a1208,
-    sand: 0xa8894f,
-    mudbrick: 0x8d5f38,
-    stone: 0x9a8f7d,
-    player: 0x7a5230,
-    guard: 0x3a2b1f,
-    commander: 0x5b1f18,
-    vizier: 0x2a2440,
-    brick: 0xa8442f,
-    gold: 0xd9a441,
+    sand: 0xc09655,
+    mudbrick: 0xa86f3c,
+    stone: 0xa89c88,
+    skin: 0xe3a76f,        // لون الجلد
+    player: 0xc9603c,      // هدومك
+    guard: 0x2f4470,       // هدوم الحارس
+    commander: 0x9b2f2f,   // هدوم القائد
+    vizier: 0x5b2a86,      // هدوم الوزير
+    brick: 0xc0392b,
+    gold: 0xf2c14e,
   },
 };
 
@@ -192,6 +196,21 @@ const pyramid = new THREE.Mesh(
   new THREE.ConeGeometry(26, 20, 4),
   new THREE.MeshStandardMaterial({ color: 0x7d6444, roughness: 1 })
 );
+// جبال بعيدة في الخلف — سيلويت بسيط يقفل الأفق
+[
+  [-44, -56, 30, 24],
+  [8, -62, 42, 30],
+  [48, -54, 26, 20],
+].forEach(function (m) {
+  const hill = new THREE.Mesh(
+    new THREE.ConeGeometry(m[2], m[3], 4),
+    new THREE.MeshStandardMaterial({ color: 0x7a5b3a, roughness: 1, flatShading: true })
+  );
+  hill.position.set(m[0], m[3] / 2 - 1, m[1]);
+  hill.rotation.y = Math.PI / 4;
+  scene.add(hill);
+});
+
 pyramid.position.set(-14, 8, -46);
 pyramid.rotation.y = Math.PI / 4;
 scene.add(pyramid);
@@ -212,40 +231,89 @@ scene.add(obelisk);
 
 function makePerson(opts) {
   const g = new THREE.Group();
-  const bodyH = opts.bodyH || 1.15;
-  const bodyR = opts.bodyR || 0.34;
+  const skin = opts.headColor || C.skin;
+  // كل حاجة مسطحة وبسيطة: صناديق، ووش بعينين وبق، وشعر
+  const flat = (color) => new THREE.MeshStandardMaterial({
+    color: color, roughness: .95, metalness: 0, flatShading: true
+  });
+  const skinMat = flat(skin);
+  const clothMat = flat(opts.color);
+  const hairMat = flat(opts.hair || 0x241610);
+  const darkMat = flat(0x1b1b1b);
 
-  const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(bodyR, bodyR * 1.12, bodyH, 8),
-    new THREE.MeshStandardMaterial({ color: opts.color, roughness: .85 })
-  );
-  body.position.y = bodyH / 2;
-  body.castShadow = true;
-  g.add(body);
+  const limbs = { legs: [], arms: [] };
 
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.26, 10, 8),
-    new THREE.MeshStandardMaterial({ color: opts.headColor || 0x8a5a34, roughness: .8 })
-  );
-  head.position.y = bodyH + 0.22;
+  // رجلين: كل رجل ليها مفصل من فوق عشان تمشي
+  [-1, 1].forEach((side) => {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.16, 0.52, 0);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.52, 0.26), clothMat);
+    leg.position.y = -0.26;
+    leg.castShadow = true;
+    hip.add(leg);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.34), darkMat);
+    foot.position.set(0, -0.52, 0.04);
+    hip.add(foot);
+    g.add(hip);
+    limbs.legs.push(hip);
+  });
+
+  // جسم
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.62, 0.34), clothMat);
+  torso.position.y = 0.83;
+  torso.castShadow = true;
+  g.add(torso);
+
+  // رقبة
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.2), skinMat);
+  neck.position.y = 1.12;
+  g.add(neck);
+
+  // دراعين: مفصل من الكتف، وكف في الآخر
+  [-1, 1].forEach((side) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.43, 1.12, 0);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.56, 0.22), skinMat);
+    arm.position.y = -0.28;
+    arm.castShadow = true;
+    shoulder.add(arm);
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.22), skinMat);
+    hand.position.y = -0.62;
+    shoulder.add(hand);
+    g.add(shoulder);
+    limbs.arms.push(shoulder);
+  });
+
+  // راس
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.48, 0.48), skinMat);
+  head.position.y = 1.38;
   head.castShadow = true;
   g.add(head);
 
-  // ذراعين
-  const armMat = new THREE.MeshStandardMaterial({ color: opts.headColor || 0x8a5a34, roughness: .8 });
-  [-1, 1].forEach((s) => {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.75, 6), armMat);
-    arm.position.set(s * (bodyR + 0.06), bodyH * 0.72, 0);
-    arm.castShadow = true;
-    g.add(arm);
+  // شعر
+  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.17, 0.52), hairMat);
+  hair.position.y = 1.6;
+  g.add(hair);
+  const fringe = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.1, 0.09), hairMat);
+  fringe.position.set(0, 1.53, 0.24);
+  g.add(fringe);
+
+  // عينين وبق قدام وشه
+  [-1, 1].forEach((side) => {
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.04), darkMat);
+    eye.position.set(side * 0.12, 1.44, 0.25);
+    g.add(eye);
   });
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.05, 0.04), darkMat);
+  mouth.position.set(0, 1.29, 0.25);
+  g.add(mouth);
 
   if (opts.crown) {
     const crown = new THREE.Mesh(
       new THREE.CylinderGeometry(0.3, 0.34, 0.22, 8),
-      new THREE.MeshStandardMaterial({ color: C.gold, metalness: .7, roughness: .3, emissive: 0x3a2600 })
+      new THREE.MeshStandardMaterial({ color: C.gold, metalness: .3, roughness: .55, flatShading: true })
     );
-    crown.position.y = bodyH + 0.5;
+    crown.position.y = 1.76;
     g.add(crown);
     g.userData.crown = crown;
   }
@@ -253,15 +321,43 @@ function makePerson(opts) {
   if (opts.stick) {
     const stick = new THREE.Mesh(
       new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6),
-      new THREE.MeshStandardMaterial({ color: 0x5a3a1e })
+      new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 1, flatShading: true })
     );
-    stick.position.set(bodyR + 0.12, bodyH * 0.7, 0.1);
-    stick.rotation.z = -0.25;
+    stick.position.set(0.52, 1.0, 0.12);
+    stick.rotation.z = -0.22;
+    stick.castShadow = true;
     g.add(stick);
+    g.userData.stick = stick;
   }
 
-  g.userData.height = bodyH;
+  g.userData.limbs = limbs;
+  g.userData.height = 1.62;
+  if (opts.bodyH && opts.bodyH !== 1.15) g.scale.setScalar(opts.bodyH / 1.15);
   return g;
+}
+
+// نقاط الحارس بيلف عليها في الساحة
+const GUARD_WAYPOINTS = [[-3.2, 3.4], [3.6, -1.4], [-4.4, -5.2], [2.2, 5.4]];
+
+// بيقلب العصا: بترفع وبعدين تنزل على الضهر
+function swingStick(person) {
+  const stick = person.userData.stick;
+  if (!stick) return;
+  stick.rotation.x = -1.1;
+  setTimeout(function () { stick.rotation.x = 0.55; }, 130);
+  setTimeout(function () { stick.rotation.x = 0; }, 330);
+}
+
+// مشية بسيطة: بنلف الرجلين والدراعين حوالين المفصل
+function animateWalk(person, moving, t) {
+  const limbs = person.userData.limbs;
+  if (!limbs) return;
+  const swing = moving ? 0.55 : 0;
+  const s1 = Math.sin(t) * swing;
+  limbs.legs[0].rotation.x = s1;
+  limbs.legs[1].rotation.x = -s1;
+  limbs.arms[0].rotation.x = -s1 * 0.75;
+  limbs.arms[1].rotation.x = s1 * 0.75;
 }
 
 const player = makePerson({ color: C.player, bodyH: 1.15 });
@@ -279,7 +375,7 @@ carriedBrick.castShadow = true;
 player.add(carriedBrick);
 
 // الحارس
-const guard = makePerson({ color: C.guard, bodyH: 1.3, bodyR: 0.38, stick: true });
+const guard = makePerson({ color: C.guard, bodyH: 1.3, stick: true });
 guard.position.set(-1.4, 0, 2.9);
 guard.rotation.y = 2.4;
 scene.add(guard);
@@ -310,13 +406,13 @@ baseSlab.receiveShadow = true;
 dropZone.add(baseSlab);
 
 // القائد
-const commander = makePerson({ color: C.commander, bodyH: 1.35, bodyR: 0.4, stick: true });
+const commander = makePerson({ color: C.commander, bodyH: 1.35, stick: true });
 commander.position.set(0, 0, -11);
 commander.visible = false;
 scene.add(commander);
 
 // الوزير
-const vizier = makePerson({ color: C.vizier, bodyH: 1.4, bodyR: 0.4, crown: true });
+const vizier = makePerson({ color: C.vizier, bodyH: 1.4, crown: true });
 vizier.position.set(0, 0, -12);
 vizier.visible = false;
 scene.add(vizier);
@@ -348,7 +444,7 @@ scene.add(throne);
 // عبيد بيمشوا في الفناء (لما تبقى ملك)
 const slaves = [];
 function makeSlave(i) {
-  const s = makePerson({ color: 0x6d4526, bodyH: 1.05, bodyR: 0.3 });
+  const s = makePerson({ color: 0xd9a066, bodyH: 1.05 });
   const brick = new THREE.Mesh(
     new THREE.BoxGeometry(0.45, 0.22, 0.3),
     new THREE.MeshStandardMaterial({ color: C.brick })
@@ -371,6 +467,11 @@ for (let i = 0; i < 4; i++) makeSlave(i);
 
 const game = {
   state: 'menu',        // menu | play | end
+  guardMode: 'patrol',  // patrol | beat
+  guardWp: 0,
+  idleT: 0,             // قد إيه واقف من غير شغل
+  lastPx: 0, lastPz: 0,
+  guardHitTimer: 0,
   act: 1,               // 1 عبد | 2 مأمورية | 3 ملك | 4 الوزير
   hp: SETTINGS.playerHp,
   bricks: 0,
@@ -402,7 +503,7 @@ const el = {
   endBricks: document.getElementById('endBricks'),
   endKills: document.getElementById('endKills'),
   endRank: document.getElementById('endRank'),
-  micBtn: document.getElementById('micBtn'),
+  micChip: document.getElementById('micChip'),
   micWrap: document.getElementById('micwrap'),
   micBars: document.getElementById('micbars'),
   micHeard: document.getElementById('micheard'),
@@ -582,23 +683,85 @@ function matchTalk(raw) {
 }
 
 const Mic = {
-  on: false,
-  maxTimer: 0,
-  closeTimer: 0,
+  on: false,        // المايك فاتح ومستني
+  auto: true,       // بيشتغل لوحده — مفيش زرار
+  speaking: false,  // سمع صوته
+  tries: 0,         // كام مرة فشل ورا بعض
+  armTimer: 0, maxTimer: 0, closeTimer: 0,
 
-  // المايك موجود؟ (جوه التطبيق بس — المتصفح مالوش مايك)
   supported() {
     return !!(window.AndroidMic && window.AndroidMic.available && window.AndroidMic.available());
   },
 
-  open() {
-    el.micWrap.classList.remove('hide');
-    el.micBtn.classList.add('on');
-    el.micHeard.textContent = 'اتكلم...';
-    Mic.setLevel(0);
+  // بيجهّز المايك ويستنى. بيتنادى أول اللعب وبعد كل جملة.
+  armSoon(delay) {
+    clearTimeout(Mic.armTimer);
+    Mic.armTimer = setTimeout(Mic.arm, delay || 400);
   },
-  close() {
-    el.micBtn.classList.remove('on');
+
+  arm() {
+    if (!Mic.auto || Mic.on) return;
+    if (game.state !== 'play') return;
+    if (!Mic.supported()) { Mic.giveUp(); return; }
+    // مايسمعش صوته هو: لو فيه جملة صوتية شغالة، استنى
+    const v = Voice.cur;
+    if (v && !v.paused && !v.ended && v.currentTime > 0) { Mic.armSoon(500); return; }
+    Mic.on = true;
+    Mic.speaking = false;
+    try {
+      window.AndroidMic.start();
+    } catch (e) {
+      Mic.on = false;
+      Mic.armSoon(1200);
+      return;
+    }
+    clearTimeout(Mic.maxTimer);
+    // لو سكت كتير، بنقفل ونفتح تاني
+    Mic.maxTimer = setTimeout(function () {
+      if (Mic.on && !Mic.speaking) Mic.restart(0);
+    }, 8000);
+  },
+
+  restart(delay) {
+    clearTimeout(Mic.maxTimer);
+    if (Mic.on) { try { window.AndroidMic.stop(); } catch (e) {} }
+    Mic.on = false;
+    Mic.speaking = false;
+    Mic.hideOverlay();
+    Mic.armSoon(delay);
+  },
+
+  // المايك وقف خالص (إذن أو مفيش خدمة) — بيظهر زرار صغير عشان يرجع
+  giveUp() {
+    Mic.auto = false;
+    clearTimeout(Mic.maxTimer);
+    if (Mic.on) { try { window.AndroidMic.stop(); } catch (e) {} }
+    Mic.on = false;
+    Mic.hideOverlay();
+    el.micChip.classList.remove('hide');
+  },
+
+  retry() {
+    el.micChip.classList.add('hide');
+    Mic.auto = true;
+    Mic.tries = 0;
+    Mic.armSoon(100);
+  },
+
+  disarm() {
+    Mic.auto = false;
+    clearTimeout(Mic.maxTimer);
+    if (Mic.on) { try { window.AndroidMic.stop(); } catch (e) {} }
+    Mic.on = false;
+    Mic.hideOverlay();
+  },
+
+  // الشريط بيظهر لوحده أول ما يسمع صوته (زي الواتس)
+  showOverlay(text) {
+    el.micWrap.classList.remove('hide');
+    if (text) el.micHeard.textContent = text;
+  },
+  hideOverlay() {
     el.micWrap.classList.add('hide');
     Mic.setLevel(0);
   },
@@ -613,48 +776,9 @@ const Mic = {
     }
   },
 
-  start() {
-    if (Mic.on) { Mic.stop(); return; }
-    if (!Mic.supported()) {
-      say('الحارس', 'المايك شغال جوه التطبيق بس. هنا كمّل باللمس.', 3.6);
-      return;
-    }
-    Voice.stop();
-    Mic.on = true;
-    Mic.open();
-    clearTimeout(Mic.closeTimer);
-    try { window.AndroidMic.start(); } catch (e) { Mic.fail(9); return; }
-    clearTimeout(Mic.maxTimer);
-    Mic.maxTimer = setTimeout(() => Mic.stop(), 10000);   // حد أقصى ١٠ ثواني
-  },
-
-  stop() {
-    if (!Mic.on) return;
-    Mic.on = false;
-    clearTimeout(Mic.maxTimer);
-    try { window.AndroidMic.stop(); } catch (e) {}
-    el.micHeard.textContent = 'لحظة...';
-    clearTimeout(Mic.closeTimer);
-    Mic.closeTimer = setTimeout(() => Mic.close(), 2400);
-  },
-
   heard(text) { el.micHeard.textContent = text; },
 
-  // المفهموش حاجة (أو مفيش كلام) — برضه بيرد رد زهقان
-  fail(code) {
-    Mic.on = false;
-    clearTimeout(Mic.maxTimer);
-    if (code === 6 || code === 7) { Mic.reply(null); return; }
-    el.micHeard.textContent = (code === 8)
-      ? 'محتاج إذن المايك عشان تكلّمه.'
-      : 'المايك مش متاح دلوقتي. كمّل باللمس.';
-    clearTimeout(Mic.closeTimer);
-    Mic.closeTimer = setTimeout(() => Mic.close(), 2800);
-  },
-
   reply(text) {
-    clearTimeout(Mic.closeTimer);
-    Mic.closeTimer = setTimeout(() => Mic.close(), 1100);
     const kingStage = game.act >= 3;
     const pool = kingStage ? TALK_BACK.vizier : TALK_BACK.guard;
     const id = text ? matchTalk(text) : null;
@@ -665,17 +789,49 @@ const Mic = {
 
 // الأندرويد بينده على الدوال دي
 window.MicBridge = {
-  onStart() { Mic.heard('سامعك...'); },
-  onLevel(v) { if (Mic.on) Mic.setLevel(v); },
-  onEnd() { Mic.heard('لحظة...'); },
-  onPartial(t) { if (t) Mic.heard(t); },
+  onStart() { Mic.tries = 0; },                    // جاهز، مستني يتكلم
+  onLevel(v) {
+    if (!Mic.on) return;
+    if (v > 0.10) {
+      if (!Mic.speaking) { Mic.speaking = true; Mic.showOverlay('اتكلم...'); }
+      Mic.setLevel(v);
+    } else if (Mic.speaking) {
+      Mic.setLevel(v * 0.6);
+    }
+  },
+  onEnd() { if (Mic.on) Mic.showOverlay('لحظة...'); },
+  onPartial(t) { if (Mic.on && t) { Mic.speaking = true; Mic.showOverlay(t); } },
   onResult(t) {
     Mic.on = false;
     clearTimeout(Mic.maxTimer);
-    Mic.heard(t || '...');
-    Mic.reply(t);
+    Mic.showOverlay(t || '...');
+    if (t) Mic.reply(t);
+    clearTimeout(Mic.closeTimer);
+    Mic.closeTimer = setTimeout(function () { Mic.hideOverlay(); Mic.armSoon(500); }, 1300);
   },
-  onError(code) { Mic.fail(code); },
+  onError(code) {
+    Mic.on = false;
+    clearTimeout(Mic.maxTimer);
+    if (code === 6) {                    // مفيش كلام خالص: نسكت ونرجع نستنى
+      Mic.hideOverlay();
+      Mic.armSoon(300);
+      return;
+    }
+    if (code === 7) {                    // سمع حاجة ومفهمهاش
+      Mic.reply(null);
+      clearTimeout(Mic.closeTimer);
+      Mic.closeTimer = setTimeout(function () { Mic.hideOverlay(); Mic.armSoon(400); }, 1200);
+      return;
+    }
+    if (code === 8 || code === 9) {      // إذن مرفوض أو مفيش خدمة تحويل
+      Mic.giveUp();
+      return;
+    }
+    Mic.tries++;                         // الشبكة/المهلة: نحاول بهدوء وبعدين نبطل
+    if (Mic.tries > 6) { Mic.giveUp(); return; }
+    Mic.hideOverlay();
+    Mic.armSoon(Math.min(8000, 600 * Mic.tries));
+  },
 };
 
 function say(who, text, seconds) {
@@ -810,7 +966,7 @@ makePerson.crownFor = function (person) {
       new THREE.CylinderGeometry(0.3, 0.34, 0.22, 8),
       new THREE.MeshStandardMaterial({ color: C.gold, metalness: .7, roughness: .3, emissive: 0x3a2600 })
     );
-    crown.position.y = 1.62;
+    crown.position.y = 1.76;
     person.add(crown);
     person.userData.crownMesh = crown;
   }
@@ -1031,6 +1187,61 @@ function update(dt) {
       say('الحارس', pickLine(LINES.guard), 4.4);
       Sound.voice();
     }
+
+    // ---- الحارس بيلف، ولو وقفت عن الشغل بييجي يضربك بالعصا ----
+    const movedNow = Math.hypot(player.position.x - game.lastPx, player.position.z - game.lastPz) > 0.012;
+    game.lastPx = player.position.x;
+    game.lastPz = player.position.z;
+    if (movedNow) game.idleT = 0; else game.idleT += dt;
+
+    const toPlayer = new THREE.Vector3().subVectors(player.position, guard.position);
+    const dGuard = toPlayer.length();
+
+    if (game.idleT > SETTINGS.idleLimit && dGuard < 16) game.guardMode = 'beat';
+    if (game.idleT === 0) game.guardMode = 'patrol';
+
+    if (game.guardMode === 'beat') {
+      guard.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+      if (dGuard > 1.8) {
+        toPlayer.normalize();
+        guard.position.x += toPlayer.x * 2.8 * dt;
+        guard.position.z += toPlayer.z * 2.8 * dt;
+        animateWalk(guard, true, performance.now() / 130);
+      } else {
+        animateWalk(guard, false, 0);
+        game.guardHitTimer -= dt;
+        if (game.guardHitTimer <= 0) {
+          game.guardHitTimer = SETTINGS.stickEvery;
+          swingStick(guard);
+          Sound.hit();
+          game.hp = Math.max(0, game.hp - SETTINGS.stickDamage);
+          updateHud();
+          if (game.hp <= 0) {
+            // مش بتموت من الضرب: بترجع تقف على رجلك
+            game.hp = 35;
+            updateHud();
+            say('الحارس', 'قوم. مش هتخلص بالسهولة دي. شيل الطوب.', 3.4);
+          } else if (Math.random() < 0.5) {
+            say('الحارس', 'يلا يا عبد، يلا يا كلب.', 2.6);
+          } else {
+            say('الحارس', pickLine(LINES.guard), 3.2);
+          }
+        }
+      }
+    } else {
+      // بيلف على نقطتين ويبص حواليه
+      const wp = GUARD_WAYPOINTS[game.guardWp % GUARD_WAYPOINTS.length];
+      const dir = new THREE.Vector3(wp[0] - guard.position.x, 0, wp[1] - guard.position.z);
+      if (dir.length() < 0.7) {
+        game.guardWp++;
+      } else {
+        dir.normalize();
+        guard.position.x += dir.x * 1.5 * dt;
+        guard.position.z += dir.z * 1.5 * dt;
+        guard.rotation.y = Math.atan2(dir.x, dir.z);
+        animateWalk(guard, true, performance.now() / 130);
+      }
+    }
   }
 
   /* ---- الفصل التاني: اقتل القائد ---- */
@@ -1131,9 +1342,23 @@ function update(dt) {
   sun.target.updateMatrixWorld();
 }
 
+const lastWalk = { x: 0, z: 0 };
+let walkT = 0;
+
 function loop() {
   const dt = Math.min(0.05, clock.getDelta());
   if (game.state === 'play') update(dt);
+
+  // مشية اللاعب: بندوّر الرجلين والدراعين لما بيمشي
+  const moved = Math.hypot(player.position.x - lastWalk.x, player.position.z - lastWalk.z) > 0.004;
+  lastWalk.x = player.position.x;
+  lastWalk.z = player.position.z;
+  if (moved) walkT += dt * 8;
+  animateWalk(player, moved, walkT);
+
+  // بره اللعب مفيش مايك
+  if (game.state !== 'play' && (Mic.on || Mic.auto)) Mic.disarm();
+
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
@@ -1184,13 +1409,15 @@ const Sound = {
 function begin() {
   Sound.init();
   Voice.init();
-  el.micBtn.classList.remove('hide');
+  Mic.auto = true;
+  el.micChip.classList.add('hide');
+  Mic.armSoon(700);
   if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume();
   resize();
   resetGame();
 }
 
-el.micBtn.addEventListener('click', (e) => { e.stopPropagation(); Mic.start(); });
+el.micChip.addEventListener('click', (e) => { e.stopPropagation(); Mic.retry(); });
 el.playBtn.addEventListener('click', begin);
 el.againBtn.addEventListener('click', begin);
 window.addEventListener('pointerdown', () => { Voice.init(); Sound.init(); if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume(); }, { once: true });
@@ -1219,4 +1446,7 @@ window.DBG = {
   micUI: (on) => (on ? Mic.open() : Mic.close()),
   micLevel: (v) => Mic.setLevel(v),
   micListening: () => Mic.on,
+  micArm: () => Mic.armSoon(0),
+  guard: () => ({ mode: game.guardMode, idle: +game.idleT.toFixed(1), pos: guard.position.toArray().map(v => +v.toFixed(2)), hp: game.hp }),
+  micOverlay: () => !el.micWrap.classList.contains('hide'),
 };
