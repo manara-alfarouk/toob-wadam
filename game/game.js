@@ -1,0 +1,939 @@
+'use strict';
+
+/* ============================================================
+   طوب ودَم — الحتة الأولى من اللعبة
+   ------------------------------------------------------------
+   كل حاجة في الملف ده. الترتيب:
+   ١) الإعدادات (سرعة / صعوبة / ألوان)
+   ٢) الكلام (كل الجُمل هنا)
+   ٣) الدنيا (الرملة والحيطان والشمس)
+   ٤) الناس (العبد / الحارس / القائد / الوزير)
+   ٥) حالات اللعب (عبد ← مأمورية ← ملك ← الوزير)
+   ٦) التحكم
+   ٧) اللوب
+   ============================================================ */
+
+
+/* ============================================================
+   ١) الإعدادات
+   ============================================================ */
+
+const SETTINGS = {
+  // ---------- السرعة ----------
+  playerSpeed: 3.4,        // سرعة مشيك
+  cameraHeight: 6.2,       // ارتفاع الكاميرا
+  cameraBack: 7.4,         // بعد الكاميرا وراك
+
+  // ---------- الصعوبة ----------
+  difficulty: 1,           // 1 = عادي | 1.5 = صعب | 0.7 = سهل
+  bricksNeeded: 6,         // كام طوبة تخلص بيهم الشغل
+  playerHp: 100,
+  strikeDamage: 34,        // الضربة الواحدة
+  enemyHitEvery: 1.5,      // كل قد إيه العدو بيضرب
+
+  // ---------- الألوان ----------
+  colors: {
+    sky: 0x1a1208,
+    sand: 0xa8894f,
+    mudbrick: 0x8d5f38,
+    stone: 0x9a8f7d,
+    player: 0x7a5230,
+    guard: 0x3a2b1f,
+    commander: 0x5b1f18,
+    vizier: 0x2a2440,
+    brick: 0xa8442f,
+    gold: 0xd9a441,
+  },
+};
+
+
+/* ============================================================
+   ٢) الكلام — هنا بتحط جُمل جديدة
+   ============================================================ */
+
+const LINES = {
+  guard: [
+    'شيل الطوب يا ابن الكلب... أقصد يا ابن الحاج.',
+    'إنت بتبصلي ليه؟ الطوب مش عاجبك؟',
+    'شغلك ده مش محتاج عقل، عشان كده إنت مناسب جدًا.',
+    'الطوب ده هيبقى هرم. إنت مش هتشوفه.',
+    'سؤال بجد: إنت ليه لسه عايش؟',
+    'كمل كمل، إنت بتعمل حاجة مهمة. مش للدنيا، بس مهمة.',
+    'امبارح كنت بتشكي من ضهرك. النهاردة ضهرك مش بتاعك.',
+    'لو اشتغلت كويس ممكن نبقى نأكلك.',
+    'أنا بحبك والله... بحبك موت. بس متكلمش.',
+    'إنت مش عبد، إنت عبد ومبتفهمش. فرق كبير.',
+    'شيل تاني. أنا مش بتكلم، أنا بوجه.',
+  ],
+  commander: [
+    'مين ده؟ العبد اللي اتكلم؟',
+    'متعرفش مين أنا؟ أنا اللي بيقول للناس إنت مين.',
+    'اتكلم تاني، وأنا أوريك يعني إيه سؤال.',
+  ],
+  player: [
+    'شيل الطوب يا حبيبي. أنا كنت مكانك... وأسوأ.',
+    'إنت بتتعب عشان أنا أرتاح. دي حكمة قديمة.',
+    'متزعلش، أنا اتظلمت قبلك. وطلعت فوق. إنت كمان ممكن... متبقاش.',
+    'الطوب مش تقيل. اللي تقيل إنك تفتكر إنك إنسان.',
+    'شكرًا على مجهودك. مش هقولها تاني.',
+    'إنت شايف الهرم ده؟ أنا شفته. إنت هتشيله.',
+  ],
+  vizier: [
+    'إنت فاكر إنك ملك؟ أنا اللي مسحتك على العرش.',
+    'الملك بيحكم، وأنا بحكم الملك. فهمت ولا أشرحلك بالطوب؟',
+    'كل اللي تحتك ملكك. وكل اللي فوقك... أنا.',
+    'قعدتك حلوة؟ أنا اللي جبتها. وأنا اللي هشيلها.',
+  ],
+  slaves: [
+    'أيوه يا مولاي.',
+    'حاضر يا مولاي.',
+    'من عنيا يا مولاي.',
+  ],
+};
+
+// اختيار جملة من غير تكرار اللي فاتت
+function pickLine(list) {
+  if (list.length === 1) return list[0];
+  let line = list[Math.floor(Math.random() * list.length)];
+  if (line === pickLine.last) line = list[(list.indexOf(line) + 1) % list.length];
+  pickLine.last = line;
+  return line;
+}
+pickLine.last = null;
+
+
+/* ============================================================
+   ٣) الدنيا
+   ============================================================ */
+
+const C = SETTINGS.colors;
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
+// وضع خفيف للتليفونات الضعيفة أو للتجربة: ?low=1
+const LOW = /low=1/.test(location.search);
+if (LOW) {
+  renderer.shadowMap.enabled = false;
+  renderer.setPixelRatio(1);
+}
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(C.sky);
+scene.fog = new THREE.Fog(C.sky, 20, 60);
+
+const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 200);
+
+// شمس
+const sun = new THREE.DirectionalLight(0xffcf9b, 1.12);
+sun.position.set(9, 16, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -22;
+sun.shadow.camera.right = 22;
+sun.shadow.camera.top = 22;
+sun.shadow.camera.bottom = -22;
+scene.add(sun);
+
+scene.add(new THREE.HemisphereLight(0x8fb2e8, 0x6b4a25, 0.45));
+scene.add(new THREE.AmbientLight(0xffc98a, 0.12));
+
+// الأرض
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(140, 140),
+  new THREE.MeshStandardMaterial({ color: C.sand, roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// حيطة الطوب اللي بتتبني
+const wallGroup = new THREE.Group();
+scene.add(wallGroup);
+
+// حيطان الساحة
+function addWall(x, z, w, d, h) {
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color: C.mudbrick, roughness: .95 })
+  );
+  m.position.set(x, h / 2, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+addWall(0, -18, 40, 1.2, 4.5);
+addWall(-19, 0, 1.2, 40, 4.5);
+addWall(19, 0, 1.2, 40, 4.5);
+
+// عواميد
+for (let i = -2; i <= 2; i++) {
+  const col = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 0.65, 6, 10),
+    new THREE.MeshStandardMaterial({ color: C.stone, roughness: .9 })
+  );
+  col.position.set(i * 7.5, 3, -16.5);
+  col.castShadow = true;
+  scene.add(col);
+  const cap = new THREE.Mesh(
+    new THREE.BoxGeometry(1.7, 0.4, 1.7),
+    new THREE.MeshStandardMaterial({ color: C.stone })
+  );
+  cap.position.set(i * 7.5, 6.1, -16.5);
+  cap.castShadow = true;
+  scene.add(cap);
+}
+
+// هرم بعيد
+const pyramid = new THREE.Mesh(
+  new THREE.ConeGeometry(26, 20, 4),
+  new THREE.MeshStandardMaterial({ color: 0x7d6444, roughness: 1 })
+);
+pyramid.position.set(-14, 8, -46);
+pyramid.rotation.y = Math.PI / 4;
+scene.add(pyramid);
+
+// مسلة
+const obelisk = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.5, 0.9, 7, 4),
+  new THREE.MeshStandardMaterial({ color: C.stone, roughness: .85 })
+);
+obelisk.position.set(11, 3.5, -14);
+obelisk.castShadow = true;
+scene.add(obelisk);
+
+
+/* ============================================================
+   ٤) الناس
+   ============================================================ */
+
+function makePerson(opts) {
+  const g = new THREE.Group();
+  const bodyH = opts.bodyH || 1.15;
+  const bodyR = opts.bodyR || 0.34;
+
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(bodyR, bodyR * 1.12, bodyH, 8),
+    new THREE.MeshStandardMaterial({ color: opts.color, roughness: .85 })
+  );
+  body.position.y = bodyH / 2;
+  body.castShadow = true;
+  g.add(body);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.26, 10, 8),
+    new THREE.MeshStandardMaterial({ color: opts.headColor || 0x8a5a34, roughness: .8 })
+  );
+  head.position.y = bodyH + 0.22;
+  head.castShadow = true;
+  g.add(head);
+
+  // ذراعين
+  const armMat = new THREE.MeshStandardMaterial({ color: opts.headColor || 0x8a5a34, roughness: .8 });
+  [-1, 1].forEach((s) => {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.75, 6), armMat);
+    arm.position.set(s * (bodyR + 0.06), bodyH * 0.72, 0);
+    arm.castShadow = true;
+    g.add(arm);
+  });
+
+  if (opts.crown) {
+    const crown = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.3, 0.34, 0.22, 8),
+      new THREE.MeshStandardMaterial({ color: C.gold, metalness: .7, roughness: .3, emissive: 0x3a2600 })
+    );
+    crown.position.y = bodyH + 0.5;
+    g.add(crown);
+    g.userData.crown = crown;
+  }
+
+  if (opts.stick) {
+    const stick = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6),
+      new THREE.MeshStandardMaterial({ color: 0x5a3a1e })
+    );
+    stick.position.set(bodyR + 0.12, bodyH * 0.7, 0.1);
+    stick.rotation.z = -0.25;
+    g.add(stick);
+  }
+
+  g.userData.height = bodyH;
+  return g;
+}
+
+const player = makePerson({ color: C.player, bodyH: 1.15 });
+player.position.set(0, 0, 4.2);
+scene.add(player);
+
+// طوبة محمولة على الراس
+const carriedBrick = new THREE.Mesh(
+  new THREE.BoxGeometry(0.5, 0.26, 0.34),
+  new THREE.MeshStandardMaterial({ color: C.brick, roughness: .95 })
+);
+carriedBrick.position.y = 1.72;
+carriedBrick.visible = false;
+carriedBrick.castShadow = true;
+player.add(carriedBrick);
+
+// الحارس
+const guard = makePerson({ color: C.guard, bodyH: 1.3, bodyR: 0.38, stick: true });
+guard.position.set(-1.4, 0, 2.9);
+guard.rotation.y = 2.4;
+scene.add(guard);
+
+// كومة الطوب
+const pile = new THREE.Group();
+pile.position.set(-3.4, 0, 0.2);
+for (let i = 0; i < 6; i++) {
+  const b = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.28, 0.4),
+    new THREE.MeshStandardMaterial({ color: C.brick, roughness: .95 })
+  );
+  b.position.set((i % 3) * 0.66 - 0.66, 0.14 + Math.floor(i / 3) * 0.29, 0);
+  b.castShadow = true;
+  pile.add(b);
+}
+scene.add(pile);
+
+// مكان التسليم
+const dropZone = new THREE.Group();
+dropZone.position.set(3.4, 0, 0.2);
+scene.add(dropZone);
+const baseSlab = new THREE.Mesh(
+  new THREE.BoxGeometry(4.2, 0.16, 2.4),
+  new THREE.MeshStandardMaterial({ color: 0x6f4a2c })
+);
+baseSlab.receiveShadow = true;
+dropZone.add(baseSlab);
+
+// القائد
+const commander = makePerson({ color: C.commander, bodyH: 1.35, bodyR: 0.4, stick: true });
+commander.position.set(0, 0, -11);
+commander.visible = false;
+scene.add(commander);
+
+// الوزير
+const vizier = makePerson({ color: C.vizier, bodyH: 1.4, bodyR: 0.4, crown: true });
+vizier.position.set(0, 0, -12);
+vizier.visible = false;
+scene.add(vizier);
+
+// العرش
+const throne = new THREE.Group();
+const seat = new THREE.Mesh(
+  new THREE.BoxGeometry(1.8, 0.35, 1.5),
+  new THREE.MeshStandardMaterial({ color: 0x6b4a24, roughness: .8 })
+);
+seat.position.y = 0.9; seat.castShadow = true; seat.receiveShadow = true;
+throne.add(seat);
+const backRest = new THREE.Mesh(
+  new THREE.BoxGeometry(1.8, 1.7, 0.28),
+  new THREE.MeshStandardMaterial({ color: 0x7a5528, roughness: .8 })
+);
+backRest.position.set(0, 1.9, -0.6); backRest.castShadow = true;
+throne.add(backRest);
+const step = new THREE.Mesh(
+  new THREE.BoxGeometry(3.4, 0.9, 2.4),
+  new THREE.MeshStandardMaterial({ color: 0x8d5f38, roughness: .95 })
+);
+step.position.y = 0.45; step.castShadow = true; step.receiveShadow = true;
+throne.add(step);
+throne.position.set(0, 0, -11.5);
+throne.visible = false;
+scene.add(throne);
+
+// عبيد بيمشوا في الفناء (لما تبقى ملك)
+const slaves = [];
+function makeSlave(i) {
+  const s = makePerson({ color: 0x6d4526, bodyH: 1.05, bodyR: 0.3 });
+  const brick = new THREE.Mesh(
+    new THREE.BoxGeometry(0.45, 0.22, 0.3),
+    new THREE.MeshStandardMaterial({ color: C.brick })
+  );
+  brick.position.y = 1.55;
+  brick.castShadow = true;
+  s.add(brick);
+  s.userData.phase = i * 1.1;
+  s.visible = false;
+  scene.add(s);
+  slaves.push(s);
+  return s;
+}
+for (let i = 0; i < 4; i++) makeSlave(i);
+
+
+/* ============================================================
+   ٥) حالات اللعب
+   ============================================================ */
+
+const game = {
+  state: 'menu',        // menu | play | end
+  act: 1,               // 1 عبد | 2 مأمورية | 3 ملك | 4 الوزير
+  hp: SETTINGS.playerHp,
+  bricks: 0,
+  kills: 0,
+  carrying: false,
+  enemyHp: 0,
+  enemyMaxHp: 0,
+  enemyHitTimer: 0,
+  strikeTimer: 0,
+  shoutCount: 0,
+  guardTimer: 4,
+  subTimer: 0,
+  busy: false,          // وقت الكلام/المشهد ممنوع تتحرك
+};
+
+const el = {
+  hud: document.getElementById('hud'),
+  actPill: document.getElementById('actPill'),
+  bricks: document.getElementById('bricks'),
+  hpbar: document.getElementById('hpbar'),
+  sub: document.getElementById('sub'),
+  subWho: document.getElementById('subWho'),
+  subText: document.getElementById('subText'),
+  actionBtn: document.getElementById('actionBtn'),
+  menu: document.getElementById('menu'),
+  end: document.getElementById('end'),
+  endTitle: document.getElementById('endTitle'),
+  endLine: document.getElementById('endLine'),
+  endBricks: document.getElementById('endBricks'),
+  endKills: document.getElementById('endKills'),
+  endRank: document.getElementById('endRank'),
+  playBtn: document.getElementById('playBtn'),
+  againBtn: document.getElementById('againBtn'),
+};
+
+function say(who, text, seconds) {
+  el.subWho.textContent = who;
+  el.subText.textContent = text;
+  el.sub.classList.remove('hide');
+  game.subTimer = seconds || 4.2;
+}
+
+function setAct(n) {
+  game.act = n;
+  if (n === 1) el.actPill.textContent = 'العبد';
+  if (n === 2) el.actPill.textContent = 'المأمورية';
+  if (n === 3) el.actPill.textContent = 'الملك';
+  if (n === 4) el.actPill.textContent = 'اللي فوقك';
+  updateHud();
+}
+
+function updateHud() {
+  el.bricks.textContent = game.act === 1
+    ? game.bricks + '/' + SETTINGS.bricksNeeded
+    : (game.act === 2 || game.act === 4)
+      ? Math.max(0, Math.round(game.enemyHp)) + ' حياة العدو'
+      : game.shoutCount + '/3 كلام';
+  el.hpbar.style.width = Math.max(0, (game.hp / SETTINGS.playerHp) * 100) + '%';
+}
+
+function resetGame() {
+  game.state = 'play';
+  game.hp = SETTINGS.playerHp;
+  game.bricks = 0;
+  game.kills = 0;
+  game.carrying = false;
+  game.shoutCount = 0;
+  game.guardTimer = 3;
+  game.busy = false;
+  carriedBrick.visible = false;
+  player.position.set(0, 0, 4.2);
+  player.rotation.y = 0;
+  if (player.userData.crown) player.userData.crown.visible = false;
+  wallGroup.clear();
+  commander.visible = false;
+  vizier.visible = false;
+  throne.visible = false;
+  slaves.forEach((s) => (s.visible = false));
+  pile.visible = true;
+  el.menu.classList.add('hide');
+  el.end.classList.add('hide');
+  el.hud.classList.remove('hide');
+  el.actionBtn.classList.add('hide');
+  setAct(1);
+  say('الحارس', 'افتح عينك. الطوب هناك، والحيطة هناك. مش محتاج تفكر كتير.', 5);
+}
+
+function startMission() {
+  setAct(2);
+  game.busy = true;
+  commander.visible = true;
+  game.enemyHp = 100 * SETTINGS.difficulty;
+  game.enemyMaxHp = game.enemyHp;
+  el.actionBtn.classList.remove('hide');
+  el.actionBtn.textContent = 'اضرب';
+  say('المأمورية', 'القائد شتمك قدام الكل. روّح له واقتله. مفيش محكمة، ومفيش سؤال.', 5);
+  setTimeout(() => {
+    game.busy = false;
+    say('القائد', pickLine(LINES.commander), 4);
+  }, 2200);
+  updateHud();
+}
+
+function becomeKing() {
+  setAct(3);
+  game.busy = true;
+  game.kills++;
+  commander.visible = false;
+  throne.visible = true;
+  pile.visible = false;
+  el.actionBtn.classList.remove('hide');
+  el.actionBtn.textContent = 'نزّل كلمة';
+  player.position.set(0, 0.95, -11.5);
+  player.rotation.y = Math.PI;
+  player.userData.crown = player.userData.crown || null;
+  const crown = makePerson.crownFor(player);
+  if (crown) crown.visible = true;
+
+  slaves.forEach((s, i) => {
+    s.visible = true;
+    s.position.set(-6 + i * 4, 0, -6);
+  });
+
+  say('', 'الملك مات. مفيش ملك. ... إنت أقرب واحد للعرش.', 4.5);
+  setTimeout(() => {
+    game.busy = false;
+    say('إنت', 'أول قرار ليك كملك: محدش يقعد.', 4);
+  }, 3600);
+  updateHud();
+}
+
+function meetVizier() {
+  setAct(4);
+  game.busy = true;
+  vizier.visible = true;
+  game.enemyHp = 120 * SETTINGS.difficulty;
+  game.enemyMaxHp = game.enemyHp;
+  el.actionBtn.textContent = 'اضرب';
+  say('الوزير', pickLine(LINES.vizier), 5);
+  setTimeout(() => {
+    game.busy = false;
+    say('الوزير', 'قوم من العرش. العرش مش بتاعك، العرش بتاعي أنا.', 4);
+  }, 2600);
+  updateHud();
+}
+
+function finishSlice() {
+  game.state = 'end';
+  el.endTitle.textContent = 'خلصت الحتة دي';
+  el.endLine.textContent = 'قتلت اللي فوقك، وبقيت إنت اللي فوق. وفوقك لسه في حد. السلّم مش بيخلص.';
+  el.endBricks.textContent = game.bricks;
+  el.endKills.textContent = game.kills;
+  el.endRank.textContent = 'فوق الكل';
+  el.hud.classList.add('hide');
+  el.sub.classList.add('hide');
+  el.actionBtn.classList.add('hide');
+  el.end.classList.remove('hide');
+}
+
+// تاج اللاعب
+makePerson.crownFor = function (person) {
+  if (!person.userData.crownMesh) {
+    const crown = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.3, 0.34, 0.22, 8),
+      new THREE.MeshStandardMaterial({ color: C.gold, metalness: .7, roughness: .3, emissive: 0x3a2600 })
+    );
+    crown.position.y = 1.62;
+    person.add(crown);
+    person.userData.crownMesh = crown;
+  }
+  return person.userData.crownMesh;
+};
+
+
+/* ============================================================
+   ٦) التحكم
+   ============================================================ */
+
+const stick = { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0, dx: 0, dy: 0 };
+const keys = {};
+const MAX_R = 58;
+
+function startStick(x, y, id) {
+  stick.active = true; stick.id = id;
+  stick.ox = x; stick.oy = y; stick.x = x; stick.y = y; stick.dx = 0; stick.dy = 0;
+}
+function moveStick(x, y) {
+  const dx = x - stick.ox, dy = y - stick.oy;
+  const len = Math.hypot(dx, dy);
+  const k = len > MAX_R ? MAX_R / len : 1;
+  stick.x = stick.ox + dx * k;
+  stick.y = stick.oy + dy * k;
+  stick.dx = (dx * k) / MAX_R;
+  stick.dy = (dy * k) / MAX_R;
+}
+function endStick() { stick.active = false; stick.id = null; stick.dx = 0; stick.dy = 0; }
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (game.state !== 'play') return;
+  if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+  startStick(e.clientX, e.clientY, e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (stick.active && e.pointerId === stick.id) moveStick(e.clientX, e.clientY);
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+  canvas.addEventListener(ev, (e) => { if (e.pointerId === stick.id) endStick(); });
+});
+
+if (!window.PointerEvent) {
+  canvas.addEventListener('touchstart', (e) => {
+    if (game.state !== 'play') return;
+    const t = e.changedTouches[0];
+    startStick(t.clientX, t.clientY, t.identifier);
+    e.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => {
+    if (!stick.active) return;
+    for (const t of e.changedTouches) if (t.identifier === stick.id) moveStick(t.clientX, t.clientY);
+    e.preventDefault();
+  }, { passive: false });
+  ['touchend', 'touchcancel'].forEach((ev) => {
+    canvas.addEventListener(ev, (e) => {
+      for (const t of e.changedTouches) if (t.identifier === stick.id) endStick();
+    });
+  });
+}
+
+window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
+window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+function inputVector() {
+  let ix = 0, iy = 0;
+  if (stick.active) { ix = stick.dx; iy = stick.dy; }
+  if (keys['arrowleft'] || keys['a']) ix -= 1;
+  if (keys['arrowright'] || keys['d']) ix += 1;
+  if (keys['arrowup'] || keys['w']) iy -= 1;
+  if (keys['arrowdown'] || keys['s']) iy += 1;
+  const len = Math.hypot(ix, iy);
+  if (len > 1) { ix /= len; iy /= len; }
+  return { ix, iy };
+}
+
+el.actionBtn.addEventListener('click', doAction);
+
+function doAction() {
+  if (game.state !== 'play' || game.busy) return;
+
+  if (game.act === 2) strike(commander);
+  else if (game.act === 4) strike(vizier);
+  else if (game.act === 3) shout();
+}
+
+function shout() {
+  if (game.shoutCount >= 3) return;
+  game.shoutCount++;
+  say('إنت', pickLine(LINES.player), 4.2);
+  Sound.shout();
+  slaves.forEach((s, i) => {
+    s.userData.flinch = 0.6;
+    if (Math.random() < 0.5) setTimeout(() => say('عبد', pickLine(LINES.slaves), 2.2), 900 + i * 200);
+  });
+  updateHud();
+  if (game.shoutCount >= 3) setTimeout(meetVizier, 1800);
+}
+
+function strike(enemy) {
+  if (game.strikeTimer > 0) return;
+  game.strikeTimer = 0.55;
+  const d = player.position.distanceTo(enemy.position);
+  if (d > 2.6) {
+    say('إنت', 'قرب شوية. الضرب من بعيد مش بيمسك.', 2.4);
+    return;
+  }
+  game.enemyHp -= SETTINGS.strikeDamage;
+  Sound.hit();
+  enemy.position.x += (enemy.position.x - player.position.x) * 0.12;
+  if (game.enemyHp <= 0) {
+    game.enemyHp = 0;
+    updateHud();
+    if (game.act === 2) {
+      say('القائد', '... كنت فاكر إنك مش هتقدر.', 3);
+      game.busy = true;
+      setTimeout(becomeKing, 2600);
+    } else if (game.act === 4) {
+      say('الوزير', '... ده مش عدل.', 2.5);
+      game.busy = true;
+      setTimeout(finishSlice, 2600);
+    }
+  } else {
+    updateHud();
+  }
+}
+
+
+/* ============================================================
+   ٧) اللوب
+   ============================================================ */
+
+function resize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w > h ? 50 : 62;      // في العرض الأفقي نوسّع الرؤية
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 250));
+
+const clock = new THREE.Clock();
+let wallHeight = 0;
+
+function update(dt) {
+  // الوقت
+  game.strikeTimer = Math.max(0, game.strikeTimer - dt);
+
+  // الكلام بيقفل لوحده
+  if (game.subTimer > 0) {
+    game.subTimer -= dt;
+    if (game.subTimer <= 0) el.sub.classList.add('hide');
+  }
+
+  /* ---- الحركة ---- */
+  if (!game.busy) {
+    const { ix, iy } = inputVector();
+    const sp = SETTINGS.playerSpeed;
+    if (ix || iy) {
+      player.position.x += ix * sp * dt;
+      player.position.z += iy * sp * dt;
+      const targetRot = Math.atan2(ix, iy);
+      let diff = targetRot - player.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      player.rotation.y += diff * Math.min(1, dt * 12);
+      // مشية بسيطة
+      player.position.y = Math.abs(Math.sin(performance.now() / 110)) * 0.06;
+    } else {
+      player.position.y += (0 - player.position.y) * Math.min(1, dt * 8);
+    }
+    // حدود الساحة
+    player.position.x = Math.max(-17, Math.min(17, player.position.x));
+    player.position.z = Math.max(-15.5, Math.min(17, player.position.z));
+  }
+
+  /* ---- الفصل الأول: شيل ونزّل ---- */
+  if (game.act === 1 && !game.busy) {
+    const dPile = player.position.distanceTo(pile.position);
+    const dDrop = player.position.distanceTo(dropZone.position);
+
+    if (!game.carrying && dPile < 2.2) {
+      game.carrying = true;
+      carriedBrick.visible = true;
+      Sound.pickup();
+    }
+    if (game.carrying && dDrop < 2.6) {
+      game.carrying = false;
+      carriedBrick.visible = false;
+      game.bricks++;
+      Sound.drop();
+      // الحيطة بتعلى
+      wallHeight += 0.34;
+      const b = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.3, 0.42),
+        new THREE.MeshStandardMaterial({ color: C.brick, roughness: .95 })
+      );
+      const row = Math.floor((game.bricks - 1) / 5);
+      const col = (game.bricks - 1) % 5;
+      b.position.set(-1.3 + col * 0.66, 0.16 + row * 0.31, 0);
+      b.castShadow = true;
+      b.receiveShadow = true;
+      wallGroup.add(b);
+      updateHud();
+      if (game.bricks >= SETTINGS.bricksNeeded) {
+        game.busy = true;
+        say('الحارس', 'أهو ده اللي أنا بقوله. اشتغلت. يعني ممكن تشتغل. يعني إنت مش غبي، إنت بس كسول.', 4.5);
+        setTimeout(startMission, 3400);
+      }
+    }
+
+    // الحارس بيشتم كل شوية
+    game.guardTimer -= dt;
+    if (game.guardTimer <= 0) {
+      game.guardTimer = 8 + Math.random() * 4;
+      say('الحارس', pickLine(LINES.guard), 4.4);
+      Sound.voice();
+    }
+  }
+
+  /* ---- الفصل التاني: اقتل القائد ---- */
+  if (game.act === 2 && !game.busy) {
+    // القائد بيقرب منك
+    const dir = new THREE.Vector3().subVectors(player.position, commander.position);
+    const dist = dir.length();
+    if (dist > 1.9) {
+      dir.normalize();
+      commander.position.x += dir.x * 1.5 * dt;
+      commander.position.z += dir.z * 1.5 * dt;
+      commander.rotation.y = Math.atan2(dir.x, dir.z);
+    }
+    game.enemyHitTimer -= dt;
+    if (dist < 2.4 && game.enemyHitTimer <= 0) {
+      game.enemyHitTimer = SETTINGS.enemyHitEvery;
+      game.hp -= 12 * SETTINGS.difficulty;
+      Sound.hurt();
+      updateHud();
+      if (game.hp <= 0) {
+        game.hp = 0;
+        game.state = 'end';
+        el.endTitle.textContent = 'متت';
+        el.endLine.textContent = 'القائد قتلك. زي ما هو متوقع. جرّب تاني واقرب منه بسرعة.';
+        el.endBricks.textContent = game.bricks;
+        el.endKills.textContent = game.kills;
+        el.endRank.textContent = 'عبد';
+        el.hud.classList.add('hide');
+        el.sub.classList.add('hide');
+        el.actionBtn.classList.add('hide');
+        el.end.classList.remove('hide');
+      }
+    }
+  }
+
+  /* ---- الفصل التالت: الملك ---- */
+  if (game.act === 3) {
+    slaves.forEach((s, i) => {
+      const t = performance.now() / 1000 + s.userData.phase;
+      s.position.z = -6 + Math.sin(t * 0.5) * 5;
+      s.position.x = -6 + i * 4 + Math.cos(t * 0.5) * 1.2;
+      s.rotation.y = Math.atan2(Math.cos(t * 0.5), Math.sin(t * 0.5));
+      if (s.userData.flinch > 0) {
+        s.userData.flinch -= dt;
+        s.rotation.z = Math.sin(s.userData.flinch * 30) * 0.12;
+      } else {
+        s.rotation.z = 0;
+      }
+    });
+  }
+
+  /* ---- الفصل الرابع: الوزير ---- */
+  if (game.act === 4 && !game.busy) {
+    const dir = new THREE.Vector3().subVectors(player.position, vizier.position);
+    const dist = dir.length();
+    if (dist > 1.8) {
+      dir.normalize();
+      vizier.position.x += dir.x * 1.7 * dt;
+      vizier.position.z += dir.z * 1.7 * dt;
+      vizier.rotation.y = Math.atan2(dir.x, dir.z);
+    }
+    game.enemyHitTimer -= dt;
+    if (dist < 2.4 && game.enemyHitTimer <= 0) {
+      game.enemyHitTimer = SETTINGS.enemyHitEvery;
+      game.hp -= 14 * SETTINGS.difficulty;
+      Sound.hurt();
+      updateHud();
+      if (game.hp <= 0) {
+        game.hp = 0;
+        game.state = 'end';
+        el.endTitle.textContent = 'متت';
+        el.endLine.textContent = 'الوزير مسحك من على العرش. هو بيعمل كده كل مرة.';
+        el.endBricks.textContent = game.bricks;
+        el.endKills.textContent = game.kills;
+        el.endRank.textContent = 'ملك مؤقت';
+        el.hud.classList.add('hide');
+        el.sub.classList.add('hide');
+        el.actionBtn.classList.add('hide');
+        el.end.classList.remove('hide');
+      }
+    }
+  }
+
+  /* ---- الكاميرا ---- */
+  // على العرش الكاميرا تبعد شوية عشان تشوف الملك والعبيد اللي قدامه
+  const onThrone = game.act === 3;
+  const wide = window.innerWidth > window.innerHeight;   // شاشة أفقية
+  const camTargetY = onThrone ? 8.2 : (wide ? 7.4 : SETTINGS.cameraHeight);
+  const camBack = onThrone ? 11.8 : (wide ? 10.6 : SETTINGS.cameraBack);
+  camera.position.x += (player.position.x - camera.position.x) * Math.min(1, dt * 4);
+  camera.position.z += (player.position.z + camBack - camera.position.z) * Math.min(1, dt * 4);
+  camera.position.y += (camTargetY - camera.position.y) * Math.min(1, dt * 4);
+  camera.lookAt(player.position.x, player.position.y + 1.0, player.position.z - (onThrone ? 6 : 3));
+
+  // الشمس بتتحرك شوية مع اللاعب عشان الظل يفضل حواليه
+  sun.position.set(player.position.x + 9, 16, player.position.z + 7);
+  sun.target.position.copy(player.position);
+  sun.target.updateMatrixWorld();
+}
+
+function loop() {
+  const dt = Math.min(0.05, clock.getDelta());
+  if (game.state === 'play') update(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+
+/* ============================================================
+   الصوت — كله متولد من الكود
+   ============================================================ */
+
+const Sound = {
+  ac: null,
+  init() {
+    if (this.ac) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ac = new AC();
+    this.master = this.ac.createGain();
+    this.master.gain.value = 0.4;
+    this.master.connect(this.ac.destination);
+  },
+  tone(freq, dur, type, vol, slideTo) {
+    if (!this.ac) return;
+    const t = this.ac.currentTime;
+    const o = this.ac.createOscillator();
+    const g = this.ac.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.08, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + dur + 0.02);
+  },
+  pickup() { this.tone(300, 0.1, 'triangle', 0.07, 420); },
+  drop()   { this.tone(150, 0.16, 'sine', 0.12, 90); },
+  hit()    { this.tone(220, 0.14, 'square', 0.09, 90); this.tone(110, 0.2, 'sawtooth', 0.06, 60); },
+  hurt()   { this.tone(180, 0.2, 'sawtooth', 0.08, 70); },
+  shout()  { this.tone(320, 0.3, 'sawtooth', 0.09, 180); },
+  voice()  { this.tone(240, 0.12, 'square', 0.04, 200); },
+};
+
+
+/* ============================================================
+   تشغيل
+   ============================================================ */
+
+function begin() {
+  Sound.init();
+  if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume();
+  resize();
+  resetGame();
+}
+
+el.playBtn.addEventListener('click', begin);
+el.againBtn.addEventListener('click', begin);
+window.addEventListener('pointerdown', () => { Sound.init(); if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume(); }, { once: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) endStick(); });
+
+resize();
+camera.position.set(0, SETTINGS.cameraHeight, 5 + SETTINGS.cameraBack);
+camera.lookAt(0, 1, 0);
+requestAnimationFrame(loop);
+
+// أدوات للتجربة من الكونسول
+window.game = game;
+window.DBG = {
+  act: (n) => { if (n === 2) startMission(); else if (n === 3) becomeKing(); else if (n === 4) meetVizier(); },
+  pos: () => player.position,
+  state: () => ({ act: game.act, hp: game.hp, bricks: game.bricks, carrying: game.carrying, enemyHp: game.enemyHp, kills: game.kills, state: game.state }),
+  teleport: (x, z) => player.position.set(x, 0, z),
+  hurtEnemy: (n) => { game.enemyHp -= n; updateHud(); },
+  // بنحرك منطق اللعبة من غير ما نستنى الرسم (للتجربة الآلية بس)
+  tick: (n, dt) => { for (let i = 0; i < (n || 1); i++) update(dt || 0.05); },
+  say: (who, text) => say(who, text, 30),
+};
