@@ -163,7 +163,14 @@ public class MainActivity extends Activity {
             it.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             it.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG");
             it.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-EG");
-            it.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            it.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+            // لو التليفون فيه موديل عربي على الجهاز نفسه، نستخدمه (أدق وأسرع ومحتاجش نت)
+            it.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+            it.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            // بيسيب فرصة إنه يسمع الجملة للآخر قبل ما يقفل
+            it.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
+            it.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L);
+            it.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 700L);
             listening = true;
             recognizer.startListening(it);
         } catch (Exception e) {
@@ -237,8 +244,16 @@ public class MainActivity extends Activity {
             listening = false;
             ArrayList<String> list = results == null ? null
                     : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-            String first = (list != null && !list.isEmpty()) ? list.get(0) : "";
-            callJs("window.MicBridge&&MicBridge.onResult(" + JSONObject.quote(first) + ")");
+            // بنبعت كل النتايج، واللعبة بتختار أحسنها بنفسها
+            StringBuilder arr = new StringBuilder("[");
+            if (list != null) {
+                for (int i = 0; i < list.size(); i++) {
+                    if (i > 0) arr.append(',');
+                    arr.append(JSONObject.quote(list.get(i)));
+                }
+            }
+            arr.append(']');
+            callJs("window.MicBridge&&MicBridge.onResult(" + arr + ")");
         }
 
         @Override

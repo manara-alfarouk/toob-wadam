@@ -4,66 +4,139 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#140d06">
-<title>طوب ودَم</title>
+<title>الدم والفراعنة</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <div id="stage">
   <canvas id="game"></canvas>
+  <div class="vignette"></div>
 
-  <!-- فوق: المهمة والعداد -->
+  <!-- ================= الشريط اللي فوق ================= -->
   <div id="hud" class="hide">
-    <div class="toprow">
-      <div class="pill" id="actPill">العبد</div>
-      <div class="pill" id="scorePill">طوب: <b id="bricks">0/6</b></div>
+    <div class="hud-row">
+      <!-- المهمة -->
+      <div class="mission">
+        <span class="mission-kicker">المهمة</span>
+        <span id="actPill">العبد</span>
+      </div>
+      <!-- الصحة -->
+      <div class="hp">
+        <svg class="hp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.6-7-10a4.2 4.2 0 0 1 7-3 4.2 4.2 0 0 1 7 3c0 5.4-7 10-7 10Z"/></svg>
+        <div id="hpwrap"><div id="hpbar"></div></div>
+      </div>
     </div>
-    <div id="hpwrap"><div id="hpbar"></div></div>
+    <div class="hud-row">
+      <!-- العداد -->
+      <div class="pill" id="scorePill">
+        <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v4H3zM6 13h5v4H6zM13 13h5v4h-5z"/></svg>
+        <b id="bricks">0/6</b>
+      </div>
+      <!-- زرار القايمة أثناء اللعب -->
+      <button id="pauseBtn" class="icon-btn" aria-label="القايمة">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
   </div>
 
-  <!-- الكلام -->
+  <!-- ================= الكلام ================= -->
   <div id="sub" class="hide">
     <div id="subWho">الحارس</div>
     <div id="subText">...</div>
   </div>
 
-  <!-- المايك: زرار + شريط المستوى -->
+  <!-- ================= المايك ================= -->
+  <button id="micBtn" class="hide" aria-label="تكلم">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5V6a3.5 3.5 0 0 0-7 0v5.5A3.5 3.5 0 0 0 12 15Z"/><path d="M6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  </button>
+
   <div id="micwrap" class="hide">
     <div id="micheard">اتكلم...</div>
     <div id="micbars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   </div>
 
-  <!-- زرار الحركة الوحيد -->
   <button id="actionBtn" class="hide">اضرب</button>
 
-  <!-- شاشة البداية -->
-  <div id="menu" class="screen">
-    <div class="card">
-      <h1>طوب ودَم</h1>
-      <p class="sub">إنت عبد. بتشيل طوب. واحد فوقك بيشتمك. والسلّم طويل.</p>
-      <ul class="tips">
-        <li>اسحب بإيدك في أي حتة في الشاشة = تمشي.</li>
-        <li>قرّب من الطوب وهو هيتشال لوحده، وقرّب من الحيطة وهو هينزل.</li>
-        <li>لما المأمورية تيجي، الزرار الأحمر بيبقى سلاحك.</li>
-        <li>اتكلم في أي وقت: أول ما تتكلم الشريط بيظهر لوحده والحارس بيرد عليك.</li>
-      </ul>
-      <button id="playBtn" class="big">ابدأ الشغل</button>
-      <p class="hint">دي أول حتة من اللعبة. مش اللعبة كلها.</p>
+  <!-- ================= شاشة البداية ================= -->
+  <div id="menu" class="screen show">
+    <div class="papyrus">
+      <div class="crest">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M32 10 8 52h48z" opacity=".95"/>
+          <path d="M32 10 26 52h12z" opacity=".45"/>
+          <circle cx="49" cy="16" r="5" opacity=".9"/>
+          <path d="M4 56h56v4H4z" opacity=".7"/>
+        </svg>
+      </div>
+      <h1 class="title">الدم والفراعنة</h1>
+      <p class="tagline">إنت عبد. بتشيل طوب. وفوقك واحد بيشتمك.</p>
+      <div class="rule"></div>
+      <div class="menu-buttons">
+        <button id="playBtn" class="btn primary">ابدأ الشغل</button>
+        <button id="continueBtn" class="btn ghost hide">استمر من حيث وقفت</button>
+        <button id="howBtn" class="btn ghost">إزاي تلعب</button>
+        <button id="settingsBtn" class="btn ghost">الإعدادات</button>
+      </div>
+      <p class="foot">أول حتة من اللعبة — مش اللعبة كلها.</p>
       <p class="age">+١٥ — فيها شتيمة ودم، مش للأطفال.</p>
     </div>
   </div>
 
-  <!-- شاشة النهاية -->
-  <div id="end" class="screen hide">
-    <div class="card">
-      <h1 id="endTitle">خلصت الحتة دي</h1>
-      <p id="endLine" class="sub">السلّم لسه مكمل فوق.</p>
-      <div class="stats">
-        <div><span>طوب</span><b id="endBricks">0</b></div>
-        <div><span>قتلت</span><b id="endKills">0</b></div>
-        <div><span>وصلت لـ</span><b id="endRank">ملك</b></div>
+  <!-- ================= إزاي تلعب ================= -->
+  <div id="how" class="screen panel-screen hide">
+    <div class="papyrus">
+      <h2 class="panel-title">إزاي تلعب</h2>
+      <ul class="how-list">
+        <li><b>تمشي:</b> اسحب بإيدك في أي حتة في الشاشة.</li>
+        <li><b>الطوب:</b> قرّب من الكومة، الطوبة تتشال لوحدها. قرّب من الحيطة، تنزل.</li>
+        <li><b>الحارس:</b> لو وقفت كتير هييجي يضربك. متقفش.</li>
+        <li><b>السكينة:</b> ملقية على الأرض. خدها، ولف من ورا الحارس، واضرب.</li>
+        <li><b>الكلام:</b> دوس على زرار المايك، اتكلم، وهو بيرد. الزرار ده بس اللي بيسجّل.</li>
+        <li><b>السلّم:</b> اللي فوقك بيتبدّل. وإنت بتطلع.</li>
+      </ul>
+      <button class="btn primary close-panel">تمام</button>
+    </div>
+  </div>
+
+  <!-- ================= الإعدادات ================= -->
+  <div id="settings" class="screen panel-screen hide">
+    <div class="papyrus">
+      <h2 class="panel-title">الإعدادات</h2>
+      <div class="setting">
+        <span>الصوت</span>
+        <button id="soundToggle" class="switch on" role="switch" aria-checked="true"><i></i></button>
       </div>
-      <button id="againBtn" class="big">العب تاني</button>
+      <div class="setting">
+        <span>الصعوبة</span>
+        <div class="seg" id="diffSeg">
+          <button data-diff="0.7">سهل</button>
+          <button data-diff="1" class="on">عادي</button>
+          <button data-diff="1.5">صعب</button>
+        </div>
+      </div>
+      <div class="setting">
+        <span>التقدّم المحفوظ</span>
+        <button id="clearSave" class="btn tiny">امسح</button>
+      </div>
+      <button class="btn primary close-panel">تمام</button>
+    </div>
+  </div>
+
+  <!-- ================= شاشة النهاية ================= -->
+  <div id="end" class="screen hide">
+    <div class="papyrus">
+      <h2 id="endTitle" class="title small">خلصت الحتة دي</h2>
+      <p id="endLine" class="tagline">السلّم لسه مكمل فوق.</p>
+      <div class="stats">
+        <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v4H3zM6 13h5v4H6zM13 13h5v4h-5z"/></svg><span>طوب</span><b id="endBricks">0</b></div>
+        <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v6c0 5 9 9 9 9s9-4 9-9V7z"/></svg><span>قتلت</span><b id="endKills">0</b></div>
+        <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16l-3-6-4 3-3-5z"/></svg><span>وصلت لـ</span><b id="endRank">ملك</b></div>
+      </div>
+      <div class="menu-buttons">
+        <button id="againBtn" class="btn primary">العب تاني</button>
+        <button id="menuBtn" class="btn ghost">القايمة</button>
+      </div>
     </div>
   </div>
 </div>

@@ -1,4 +1,7 @@
-# بناء APK جديد لطوب ودَم
+# بناء APK جديد لـ«الدم والفراعنة»
+
+المستودع ده اسمه القديم `toob-wadam`، واسم الحزمة لسه `com.manara.toobdam` — الاتنين
+متغيروش عشان التحديثات تفضل تتثبت فوق النسخة اللي على التليفون.
 
 محتاج: JDK 17 + Android command line tools (platforms;android-34 و build-tools;34.0.0).
 
@@ -21,8 +24,6 @@ export KEYSTORE_PASS='...'     # أو حط keystore.properties جنب المفت
 ./build.sh /path/to/android-sdk /path/to/jdk
 ```
 
-`build.sh` بيعمل كل حاجة: يجمّع `../game` في `assets/`، يعمل `aapt2 compile/link`،
-`javac`، `d8`، `zipalign`، وبعدين `apksigner` — وكلمة السر بتمر على البيئة
-(`--ks-pass env:KEYSTORE_PASS`)، مش على سطر الأوامر، عشان متظهرش في `ps` ولا في أي log.
-
-`assets/` = محتوى فولدر `../game` (index.html + style.css + game.js + vendor/ + voice/).
+`build.sh` بيجمّع `../game` في `assets/` (index.html + style.css + game.js + vendor/ + voice/ + fonts/)،
+وبعدها aapt2 / javac / d8 / zipalign / apksigner. كلمة السر بتمر على البيئة
+(`--ks-pass env:KEYSTORE_PASS`)، مش على سطر الأوامر.

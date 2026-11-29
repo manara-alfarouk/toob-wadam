@@ -21,8 +21,8 @@
 const SETTINGS = {
   // ---------- السرعة ----------
   playerSpeed: 3.4,        // سرعة مشيك
-  cameraHeight: 6.2,       // ارتفاع الكاميرا
-  cameraBack: 7.4,         // بعد الكاميرا وراك
+  cameraHeight: 7.0,       // ارتفاع الكاميرا
+  cameraBack: 9.8,         // بعد الكاميرا وراك
 
   // ---------- الصعوبة ----------
   difficulty: 1,           // 1 = عادي | 1.5 = صعب | 0.7 = سهل
@@ -34,9 +34,14 @@ const SETTINGS = {
   stickEvery: 1.0,         // كل قد إيه العصاية بتنزل
   stickDamage: 6,          // الضربة بتاخد كام من صحتك
 
+  // ---------- الكلام ----------
+  lineGap: 0.7,            // ثانية سكوت بين كل جملة واللي بعدها
+  maxQueued: 3,            // أقصى عدد جمل مستنية في الطابور
+  micMaxSeconds: 8,        // لو سكت أكتر من كده المايك بيقفل لوحده
+
   // ---------- الألوان ----------
   colors: {
-    sky: 0x1a1208,
+    sky: 0xa9c3d6,
     sand: 0xc09655,
     mudbrick: 0xa86f3c,
     stone: 0xa89c88,
@@ -156,7 +161,7 @@ if (LOW) {
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(C.sky);
-scene.fog = new THREE.Fog(C.sky, 20, 60);
+scene.fog = new THREE.Fog(0xd6bb92, 30, 95);
 
 const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 200);
 
@@ -165,14 +170,16 @@ const sun = new THREE.DirectionalLight(0xffcf9b, 1.12);
 sun.position.set(9, 16, 7);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.03;
 sun.shadow.camera.left = -22;
 sun.shadow.camera.right = 22;
 sun.shadow.camera.top = 22;
 sun.shadow.camera.bottom = -22;
 scene.add(sun);
 
-scene.add(new THREE.HemisphereLight(0x8fb2e8, 0x6b4a25, 0.45));
-scene.add(new THREE.AmbientLight(0xffc98a, 0.12));
+scene.add(new THREE.HemisphereLight(0x9dbfe8, 0x7a5730, 0.58));
+scene.add(new THREE.AmbientLight(0xffc98a, 0.18));
 
 // الأرض
 const ground = new THREE.Mesh(
@@ -187,6 +194,10 @@ scene.add(ground);
 const wallGroup = new THREE.Group();
 scene.add(wallGroup);
 
+// كل حاجة صلدة اللاعب مابيعديهاش: صناديق (نص عرض، نص عمق)
+const SOLIDS = [];
+function solid(x, z, w, d) { SOLIDS.push({ x: x, z: z, hw: w / 2, hd: d / 2 }); }
+
 // حيطان الساحة
 function addWall(x, z, w, d, h) {
   const m = new THREE.Mesh(
@@ -197,9 +208,10 @@ function addWall(x, z, w, d, h) {
   m.castShadow = true;
   m.receiveShadow = true;
   scene.add(m);
+  solid(x, z, w, d);
   return m;
 }
-addWall(0, -18, 40, 1.2, 4.5);
+addWall(0, -18, 40, 1.2, 3.4);
 addWall(-19, 0, 1.2, 40, 4.5);
 addWall(19, 0, 1.2, 40, 4.5);
 
@@ -221,10 +233,146 @@ for (let i = -2; i <= 2; i++) {
   scene.add(cap);
 }
 
+
+/* ============================================================
+   ٤) المدينة — القصر والساحة، السور والباب، شارع السوق
+   كل حاجة صناديق وأسطوانات بسيطة: نفس لغة اللعبة البلكية.
+   ============================================================ */
+
+const city = new THREE.Group();
+scene.add(city);
+
+// مادة مسطحة بلون واحد
+function cityMat(color) {
+  return new THREE.MeshStandardMaterial({ color: color, roughness: .96, flatShading: true });
+}
+const MAT_MUD = cityMat(0xa9713f);      // طوب لِبِن
+const MAT_MUD_DARK = cityMat(0x8c5a31);
+const MAT_PLASTER = cityMat(0xf3ddb8);  // بياض القصر
+const MAT_STONE = cityMat(0xa89c88);
+const MAT_WOOD = cityMat(0x6b4423);
+const MAT_CLOTH = [cityMat(0xb8342a), cityMat(0x2f6b4f), cityMat(0xc99a3f), cityMat(0x35507a)];
+
+// صندوق جاهز
+function box(w, h, d, mat, x, y, z, ry) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  if (ry) m.rotation.y = ry;
+  m.castShadow = true;
+  m.receiveShadow = true;
+  city.add(m);
+  return m;
+}
+
+/* ---------- أرضية الساحة: بلاط مختلف عن الرمل ---------- */
+const court = new THREE.Mesh(
+  new THREE.BoxGeometry(38, 0.12, 34),
+  cityMat(0xbf9457)
+);
+court.position.set(0, 0.07, -1);
+court.receiveShadow = true;
+city.add(court);
+
+/* ---------- السور والباب ---------- */
+const WALL_H = 4.5;
+// السور الأمامي فيه فتحة الباب في النص
+box(14, WALL_H, 1.2, MAT_MUD, -11, WALL_H / 2, 18);
+box(14, WALL_H, 1.2, MAT_MUD, 11, WALL_H / 2, 18);
+// برجين على جنب الباب
+box(2.6, 7.2, 2.6, MAT_MUD_DARK, -4.6, 3.6, 18);
+box(2.6, 7.2, 2.6, MAT_MUD_DARK, 4.6, 3.6, 18);
+// عتب الباب
+box(12, 1.1, 1.6, MAT_MUD_DARK, 0, 6.4, 18);
+box(9.4, 0.5, 1.9, MAT_WOOD, 0, 5.6, 18);
+// دبابيس/زخرفة على العتب
+for (let i = -2; i <= 2; i++) box(0.5, 0.5, 1.9, MAT_STONE, i * 1.9, 6.4, 18);
+
+/* ---------- القصر في آخر الساحة ---------- */
+// منصة عالية ودرج
+box(26, 1.4, 12, MAT_PLASTER, 0, 0.7, -26);
+solid(0, -26, 26, 12);
+// درج نازل من المنصة على الأرض: كل درجة أوطى وأوسع من اللي قبلها
+for (let i = 0; i < 4; i++) {
+  const h = 1.4 - (i + 1) * 0.34;
+  box(13 + i * 0.9, h, 1.1, MAT_STONE, 0, h / 2, -19.6 + i * 1.1);
+}
+// صالة العرش: حيطة ورا + جناب + سقف
+box(24, 6.4, 1.4, MAT_PLASTER, 0, 4.3, -31.4);
+box(1.4, 6.4, 10, MAT_PLASTER, -11.3, 4.3, -26.5);
+box(1.4, 6.4, 10, MAT_PLASTER, 11.3, 4.3, -26.5);
+box(25, 0.9, 12, MAT_MUD_DARK, 0, 7.8, -26);
+// شريط دهب على وش القصر
+box(24, 0.45, 0.5, cityMat(0xd6a85a), 0, 6.2, -31.2);
+box(1.6, 6.5, 0.5, cityMat(0xd6a85a), -8.2, 4.3, -31.2);
+box(1.6, 6.5, 0.5, cityMat(0xd6a85a), 8.2, 4.3, -31.2);
+// باب القصر: فتحة ببابين خشب
+box(4.6, 5.2, 0.6, cityMat(0x8a5c2e), 0, 3.9, -30.6);
+box(0.4, 5.2, 0.8, MAT_STONE, -2.4, 3.9, -30.4);
+box(0.4, 5.2, 0.8, MAT_STONE, 2.4, 3.9, -30.4);
+// عواميد القصر قدّامه
+for (let i = -3; i <= 3; i++) {
+  if (i === 0) continue;
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 5.4, 8), MAT_STONE);
+  col.position.set(i * 3.4, 2.7, -21.4);
+  col.castShadow = true;
+  city.add(col);
+  box(1.2, 0.4, 1.2, MAT_STONE, i * 3.4, 5.5, -21.4);
+}
+// علمين على الباب
+[-7.6, 7.6].forEach(function (x) {
+  box(0.22, 5.4, 0.22, MAT_WOOD, x, 2.7, -21);
+  box(2.4, 1.5, 0.12, MAT_CLOTH[0], x + 1.2, 4.6, -21);
+});
+
+/* ---------- شارع السوق على اليمين ---------- */
+const stallXs = [5.4, 8.8];
+stallXs.forEach(function (x, k) {
+  const z = 0.5 + k * 4.2;
+  // أربع قوائم
+  [[-1.1, -0.9], [1.1, -0.9], [-1.1, 0.9], [1.1, 0.9]].forEach(function (p) {
+    box(0.16, 2.4, 0.16, MAT_WOOD, x + p[0], 1.2, z + p[1]);
+  });
+  // مظلة ملوّنة
+  box(2.7, 0.14, 2.1, MAT_CLOTH[k % MAT_CLOTH.length], x, 2.42, z, 0.06);
+  // طبلية
+  box(2.2, 0.16, 1.4, MAT_WOOD, x, 0.85, z);
+  // بضايع: جرار وسلال
+  box(0.5, 0.5, 0.5, MAT_MUD_DARK, x - 0.6, 1.18, z);
+  box(0.5, 0.5, 0.5, MAT_MUD_DARK, x + 0.55, 1.18, z + 0.2);
+  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.7, 8), cityMat(0x8d5a2b));
+  jar.position.set(x, 1.3, z - 0.4);
+  jar.castShadow = true;
+  city.add(jar);
+});
+
+// صف سوق تاني على الشمال — عشان الشارع يبقى شارع مش صف واحد
+[[-5.4, 1.5], [-8.4, 6.2]].forEach(function (p, k) {
+  box(0.16, 2.4, 0.16, MAT_WOOD, p[0] - 1.1, 1.2, p[1] - 0.9);
+  box(0.16, 2.4, 0.16, MAT_WOOD, p[0] + 1.1, 1.2, p[1] - 0.9);
+  box(0.16, 2.4, 0.16, MAT_WOOD, p[0] - 1.1, 1.2, p[1] + 0.9);
+  box(0.16, 2.4, 0.16, MAT_WOOD, p[0] + 1.1, 1.2, p[1] + 0.9);
+  box(2.7, 0.14, 2.1, MAT_CLOTH[(k + 2) % MAT_CLOTH.length], p[0], 2.42, p[1], 0.06);
+  box(2.2, 0.16, 1.4, MAT_WOOD, p[0], 0.85, p[1]);
+  box(0.5, 0.5, 0.5, MAT_MUD_DARK, p[0] - 0.5, 1.18, p[1]);
+  box(0.5, 0.5, 0.5, MAT_MUD_DARK, p[0] + 0.6, 1.18, p[1] + 0.2);
+  solid(p[0], p[1], 2.6, 2.0);
+});
+
+/* ---------- بيوت لِبِن على الشمال (خلفية المدينة) ---------- */
+[[-15, -4, 5, 4.2, 6], [-15.5, 4, 4.4, 3.6, 5], [-16, 11, 5.6, 4.6, 6.5]].forEach(function (h) {
+  box(h[2], h[3], h[4], MAT_MUD, h[0], h[3] / 2, h[1]);
+  solid(h[0], h[1], h[2], h[4]);
+  // سطوح مختلفة عشان تبان بيوت مش بلوك واحد
+  box(h[2] * 0.7, 0.5, h[4] * 0.7, MAT_MUD_DARK, h[0], h[3] + 0.2, h[1]);
+  // شباك صغير
+  box(0.9, 1.1, 0.2, MAT_WOOD, h[0] + 0.9, h[3] * 0.62, h[1] + h[4] / 2);
+});
+
+
 // هرم بعيد
 const pyramid = new THREE.Mesh(
-  new THREE.ConeGeometry(34, 26, 4),
-  new THREE.MeshStandardMaterial({ color: 0x7d6444, roughness: 1 })
+  new THREE.ConeGeometry(20, 17, 4),
+  new THREE.MeshStandardMaterial({ color: 0xc9ab7c, roughness: 1 })
 );
 // جبال بعيدة في الخلف — سيلويت بسيط يقفل الأفق
 [
@@ -241,7 +389,7 @@ const pyramid = new THREE.Mesh(
   scene.add(hill);
 });
 
-pyramid.position.set(-18, 12, -44);
+pyramid.position.set(26, 9, -52);
 pyramid.rotation.y = Math.PI / 4;
 scene.add(pyramid);
 
@@ -515,7 +663,17 @@ const knife = new THREE.Group();
   scene.add(knife);
 }
 
-// زحمة: ناس بتمشي في دواير حوالين الساحة
+// زحمة: ناس بتمشي في مسارات في المدينة — رايحة جاية، مش بتلف في دواير
+const LANES = [
+  [[6.6, 13], [6.6, -9]],
+  [[10.4, -7], [10.4, 13]],
+  [[13.8, 11], [13.8, -5]],
+  [[-6.5, 11], [-6.5, -11]],
+  [[-10.5, 9], [-10.5, -7]],
+  [[2.2, 13], [2.2, -9]],
+  [[-13, 12], [7, 12]],
+  [[-14, -9], [4, -9]],
+];
 const crowd = [];
 for (let i = 0; i < 14; i++) {
   const person = makePerson({
@@ -523,13 +681,20 @@ for (let i = 0; i < 14; i++) {
     bodyH: 0.95 + (i % 3) * 0.05,
   });
   scene.add(person);
+  const lane = LANES[i % LANES.length];
+  // كل واحد يبدأ في حتة مختلفة على مساره (مش كلهم في نفس النقطة)
+  const f = (i * 0.37) % 1;
+  person.position.set(
+    lane[0][0] + (lane[1][0] - lane[0][0]) * f,
+    0,
+    lane[0][1] + (lane[1][1] - lane[0][1]) * f
+  );
   crowd.push({
     mesh: person,
-    t: (i / 14) * Math.PI * 2,
-    speed: 0.28 + (i % 3) * 0.05,
-    cx: (i % 2 ? -7 : 7) + (i % 4),
-    cz: -4 + (i % 5) * 2.2,
-    r: 2.8 + (i % 4) * 1.2,
+    lane: lane,
+    dir: i % 2 ? 1 : -1,
+    speed: 1.05 + (i % 3) * 0.12,
+    walk: i * 0.7,
   });
 }
 
@@ -558,7 +723,6 @@ const game = {
   strikeTimer: 0,
   shoutCount: 0,
   guardTimer: 4,
-  subTimer: 0,
   busy: false,          // وقت الكلام/المشهد ممنوع تتحرك
 };
 
@@ -579,9 +743,24 @@ const el = {
   endKills: document.getElementById('endKills'),
   endRank: document.getElementById('endRank'),
   micWrap: document.getElementById('micwrap'),
+  micBtn: document.getElementById('micBtn'),
   micBars: document.getElementById('micbars'),
   micHeard: document.getElementById('micheard'),
   playBtn: document.getElementById('playBtn'),
+  continueBtn: document.getElementById('continueBtn'),
+  howBtn: document.getElementById('howBtn'),
+  settingsBtn: document.getElementById('settingsBtn'),
+  menuBtn: document.getElementById('menuBtn'),
+  pauseBtn: document.getElementById('pauseBtn'),
+  soundToggle: document.getElementById('soundToggle'),
+  diffSeg: document.getElementById('diffSeg'),
+  clearSave: document.getElementById('clearSave'),
+  screens: {
+    menu: document.getElementById('menu'),
+    how: document.getElementById('how'),
+    settings: document.getElementById('settings'),
+    end: document.getElementById('end'),
+  },
   againBtn: document.getElementById('againBtn'),
 };
 
@@ -754,109 +933,117 @@ const INTENTS = [
   { id: 'pain',   words: ['تعبان', 'قادر', 'ضهري', 'وجع', 'عيان', 'حران', 'عطشان', 'جعان'] },
   { id: 'food',   words: ['اكل', 'عيش', 'ميه', 'مياه', 'شرب', 'فطار', 'غدا'] },
   { id: 'leave',  words: ['سبني', 'امشي', 'اطلع', 'حررني', 'فكني', 'سيبني'] },
-  { id: 'thanks', words: ['شكرا', 'تسلم', 'ربنا', 'جزاك'] },
+  { id: 'thanks', words: ['شكرا', 'الشكر', 'شكر', 'تسلم', 'ربنا', 'جزاك'] },
   { id: 'king',   words: ['ملك', 'العرش', 'عرش'] },
   { id: 'why',    words: ['ليه', 'ازاي', 'لماذا'] },
 ];
 
-// بيشيل التشكيل ويوحّد الحروف عشان المقارنة تبقى سهلة
+// بيشيل التشكيل ويوحّد الحروف ويلزق الحروف المكررة عشان المقارنة تبقى سهلة
 function normalizeAr(s) {
   return String(s)
-    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')   // تشكيل وتطويل
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/[ىي]/g, 'ي')
+    .replace(/[ةه]/g, 'ه')
+    .replace(/[ؤئء]/g, 'ء')
     .replace(/[^\u0621-\u064Aa-z0-9 ]/g, ' ')
+    .replace(/(.)\1{2,}/g, '$1$1')                    // "هققتتلك" تبقى "هقتلك"
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-// بيرجع نوع الكلام (threat / insult / ...) أو null لو مفهمش حاجة
-function matchTalk(raw) {
-  const words = normalizeAr(raw).split(' ').filter(Boolean);
-  for (let i = 0; i < INTENTS.length; i++) {
-    const list = INTENTS[i].words;
-    for (let j = 0; j < list.length; j++) {
-      const k = normalizeAr(list[j]);
-      for (let w = 0; w < words.length; w++) {
-        const word = words[w];
-        if (word === k || word.indexOf(k) === 0 || (k.length > 4 && word.indexOf(k) > -1)) {
-          return INTENTS[i].id;
-        }
+// قد إيه الكلمة دي قريبة من كلمة في القايمة: ٢ = نفس الكلمة، ١.٥ = بداية، ١ = جواها
+function wordScore(word, key) {
+  if (!word || !key) return 0;
+  if (word === key) return 2;
+  if (word.indexOf(key) === 0) return 1.5;
+  if (key.length > 4 && word.indexOf(key) > -1) return 1;
+  return 0;
+}
+
+// بيرجع أحسن نوع كلام (threat / insult / ...) من كذا نتيجة تحويل، أو null
+function bestTalk(cands) {
+  const list = Array.isArray(cands) ? cands : [cands];
+  let best = null, bestScore = 0;
+  for (let c = 0; c < list.length; c++) {
+    const words = normalizeAr(list[c] || '').split(' ').filter(Boolean);
+    for (let i = 0; i < INTENTS.length; i++) {
+      const keys = INTENTS[i].words;
+      let score = 0;
+      for (let j = 0; j < keys.length; j++) {
+        const k = normalizeAr(keys[j]);
+        for (let w = 0; w < words.length; w++) score += wordScore(words[w], k);
+      }
+      if (score > 0) {
+        score += (list.length - c) * 0.05;   // النتيجة الأولى بتاخد أفضلية بسيطة لو التعادل
+        if (score > bestScore) { bestScore = score; best = INTENTS[i].id; }
       }
     }
   }
-  return null;
+  return bestScore > 0 ? best : null;
 }
 
+// نوع الكلام من نص واحد (زي الأول)
+function matchTalk(raw) { return bestTalk([raw]); }
+
+// أحسن نص من نتايج التحويل: اللي بيلاقي فيه كلام مفهوم، وإلا الأطول
+function bestCandidate(cands) {
+  const list = (Array.isArray(cands) ? cands : [cands]).filter(Boolean);
+  if (!list.length) return '';
+  if (bestTalk(list)) return list[0];
+  let longest = list[0];
+  for (let i = 1; i < list.length; i++) if (list[i].length > longest.length) longest = list[i];
+  return longest;
+}
+
+/* ============================================================
+   المايك: زرار واحد. بيسجّل بس وقت ما تدوس عليه
+   مش بيسجل في أي وقت تاني — عشان مايسمعش صوت اللعبة نفسه
+   ============================================================ */
+
 const Mic = {
-  on: false,        // المايك فاتح ومستني
-  auto: true,       // بيشتغل لوحده — مفيش زرار
-  speaking: false,  // سمع صوته
-  tries: 0,         // كام مرة فشل ورا بعض
-  armTimer: 0, maxTimer: 0, closeTimer: 0,
+  on: false,        // بيسجّل دلوقتي
+  tries: 0,
+  maxTimer: 0,
+  closeTimer: 0,
 
   supported() {
     return !!(window.AndroidMic && window.AndroidMic.available && window.AndroidMic.available());
   },
 
-  // بيجهّز المايك ويستنى. بيتنادى أول اللعب وبعد كل جملة.
-  armSoon(delay) {
-    clearTimeout(Mic.armTimer);
-    Mic.armTimer = setTimeout(Mic.arm, delay || 400);
-  },
+  // الزرار: دوسة تفتح، دوسة تقفل
+  toggle() { if (Mic.on) Mic.stop(); else Mic.start(); },
 
-  arm() {
-    if (!Mic.auto || Mic.on) return;
-    if (game.state !== 'play') return;
-    if (!Mic.supported()) { Mic.giveUp(); return; }
-    // بيتسلح على طول، حتى لو فيه جملة صوتية بتتكلم — ولو سمع صوته هو
-    // بنرمي النتيجة في onResult بدل ما نرد عليها
+  start() {
+    if (Mic.on || game.state !== 'play') return;
+    if (!Mic.supported()) { Mic.flash('المايك مش متاح على التليفون ده'); return; }
+    // مش بنسمعه وهو بيتكلم: عشان مايسمعش صوته هو
+    if (Speech.busy()) { Mic.flash('استنى الحارس يخلص'); return; }
     Mic.on = true;
-    Mic.speaking = false;
-    try {
-      window.AndroidMic.start();
-    } catch (e) {
-      Mic.on = false;
-      Mic.armSoon(1200);
-      return;
-    }
+    Mic.tries = 0;
+    el.micBtn.classList.add('on');
+    Mic.showOverlay('اتكلم...');
+    try { window.AndroidMic.start(); } catch (e) { Mic.stop(); }
+    // لو سكت كتير، بنقفل لوحدنا
     clearTimeout(Mic.maxTimer);
-    // لو سكت كتير، بنقفل ونفتح تاني
-    Mic.maxTimer = setTimeout(function () {
-      if (Mic.on && !Mic.speaking) Mic.restart(0);
-    }, 8000);
+    Mic.maxTimer = setTimeout(Mic.stop, SETTINGS.micMaxSeconds * 1000);
   },
 
-  restart(delay) {
+  stop() {
     clearTimeout(Mic.maxTimer);
     if (Mic.on) { try { window.AndroidMic.stop(); } catch (e) {} }
     Mic.on = false;
-    Mic.speaking = false;
-    Mic.hideOverlay();
-    Mic.armSoon(delay);
-  },
-
-  // المايك وقف خالص (إذن أو مفيش خدمة) — بيظهر زرار صغير عشان يرجع
-  // المايك وقع (إذن أو مفيش خدمة): بيسكت لوحده من غير أي زرار.
-  // الطريق الوحيد إنه يرجع: تقفل اللعبة وتفتحها تاني — وأول ما تفتح بيتسلح لوحده.
-  giveUp() {
-    Mic.auto = false;
-    clearTimeout(Mic.maxTimer);
-    if (Mic.on) { try { window.AndroidMic.stop(); } catch (e) {} }
-    Mic.on = false;
+    el.micBtn.classList.remove('on');
     Mic.hideOverlay();
   },
 
-  disarm() {
-    Mic.auto = false;
-    clearTimeout(Mic.maxTimer);
-    if (Mic.on) { try { window.AndroidMic.stop(); } catch (e) {} }
-    Mic.on = false;
-    Mic.hideOverlay();
+  // رسالة سريعة في شريط المايك
+  flash(text) {
+    Mic.showOverlay(text);
+    clearTimeout(Mic.closeTimer);
+    Mic.closeTimer = setTimeout(Mic.hideOverlay, 1500);
   },
 
-  // الشريط بيظهر لوحده أول ما يسمع صوته (زي الواتس)
   showOverlay(text) {
     el.micWrap.classList.remove('hide');
     if (text) el.micHeard.textContent = text;
@@ -878,10 +1065,11 @@ const Mic = {
 
   heard(text) { el.micHeard.textContent = text; },
 
-  reply(text) {
+  // بيرد على اللي قاله: بيدوّر على كلمة مفهومة في كل النتايج وبيختار جملة
+  reply(cands) {
     const kingStage = game.act >= 3;
     const pool = kingStage ? TALK_BACK.vizier : TALK_BACK.guard;
-    const id = text ? matchTalk(text) : null;
+    const id = bestTalk(cands);
     Mic.talkCount = (Mic.talkCount || 0) + 1;
     let list = (id && pool[id]) ? pool[id] : pool.dismiss;
     // لو كتر الكلام من غير طلب واضح، الحارس بيقفل الموضوع
@@ -892,64 +1080,88 @@ const Mic = {
 
 // الأندرويد بينده على الدوال دي
 window.MicBridge = {
-  onStart() { Mic.tries = 0; },                    // جاهز، مستني يتكلم
-  onLevel(v) {
-    if (!Mic.on) return;
-    if (v > 0.10) {
-      if (!Mic.speaking) { Mic.speaking = true; Mic.showOverlay('اتكلم...'); }
-      Mic.setLevel(v);
-    } else if (Mic.speaking) {
-      Mic.setLevel(v * 0.6);
-    }
-  },
-  onEnd() { if (Mic.on) Mic.showOverlay('لحظة...'); },
-  onPartial(t) { if (Mic.on && t) { Mic.speaking = true; Mic.showOverlay(t); } },
-  onResult(t) {
-    Mic.on = false;
-    clearTimeout(Mic.maxTimer);
-    const v = Voice.cur;
-    if (v && !v.paused && !v.ended && v.currentTime > 0) {
-      Mic.hideOverlay();
-      Mic.armSoon(300);
-      return;
-    }
-    Mic.showOverlay(t || '...');
-    if (t) Mic.reply(t);
+  onStart() { Mic.tries = 0; },                    // التليفون بدأ يسمع
+  onLevel(v) { if (Mic.on) Mic.setLevel(Math.min(1, v)); },
+  onEnd() { if (Mic.on) Mic.heard('لحظة...'); },   // سكت: بنستنى النتيجة
+  onPartial(t) { if (Mic.on && t) Mic.heard(t); },
+  // cands: كل النتايج اللي التليفون رجّعها (مش أول واحدة بس)
+  onResult(cands) {
+    const text = bestCandidate(cands);
+    Mic.stop();
+    if (!text) { Mic.flash('مسمعتش حاجة. جرّب تاني.'); return; }
+    Mic.flash(text);
     clearTimeout(Mic.closeTimer);
-    Mic.closeTimer = setTimeout(function () { Mic.hideOverlay(); Mic.armSoon(500); }, 1300);
+    Mic.closeTimer = setTimeout(Mic.hideOverlay, 1700);
+    Mic.reply(cands);
   },
   onError(code) {
-    Mic.on = false;
-    clearTimeout(Mic.maxTimer);
-    if (code === 6) {                    // مفيش كلام خالص: نسكت ونرجع نستنى
-      Mic.hideOverlay();
-      Mic.armSoon(300);
-      return;
-    }
-    if (code === 7) {                    // سمع حاجة ومفهمهاش
-      Mic.reply(null);
-      clearTimeout(Mic.closeTimer);
-      Mic.closeTimer = setTimeout(function () { Mic.hideOverlay(); Mic.armSoon(400); }, 1200);
-      return;
-    }
-    if (code === 8 || code === 9) {      // إذن مرفوض أو مفيش خدمة تحويل
-      Mic.giveUp();
-      return;
-    }
-    Mic.tries++;                         // الشبكة/المهلة: نحاول بهدوء وبعدين نبطل
-    if (Mic.tries > 6) { Mic.giveUp(); return; }
-    Mic.hideOverlay();
-    Mic.armSoon(Math.min(8000, 600 * Mic.tries));
+    const wasOn = Mic.on;
+    Mic.stop();
+    if (!wasOn) return;
+    if (code === 6 || code === 7) { Mic.flash('مسمعتش حاجة. جرّب تاني.'); return; }
+    if (code === 8) { Mic.flash('المايك مرفوض من إعدادات التليفون'); return; }
+    Mic.flash('المايك مش شغّال دلوقتي');
   },
 };
 
-function say(who, text, seconds) {
-  el.subWho.textContent = who;
-  el.subText.textContent = text;
-  el.sub.classList.remove('hide');
-  const voiced = Voice.play(text);           // صوت لو السطر له تسجيل
-  game.subTimer = Math.max(seconds || 4.2, voiced);
-}
+/* ============================================================
+   الكلام على الشاشة: طابور — جملة واحدة في المرة، وبعدها سكوت قصير
+   ============================================================ */
+
+const Speech = {
+  queue: [],
+  cur: null,
+  timer: 0,
+  gapTimer: 0,
+  last: '',
+
+  // بيحط جملة في الطابور. لو الطابور مليان، أقدم جملة مستنية بتتشال
+  push(who, text, seconds) {
+    if (!text) return;
+    if (text === Speech.last) return;               // مفيش جملة تتكرر ورا بعضها
+    if (Speech.queue.length >= SETTINGS.maxQueued) Speech.queue.shift();
+    Speech.queue.push({ who: who || '', text: text, secs: seconds || 4.2 });
+    Speech.next();
+  },
+
+  // بيقول اللي بعدها لو مفيش حاجة بتتقال دلوقتي
+  next() {
+    if (Speech.cur || !Speech.queue.length) return;
+    clearTimeout(Speech.gapTimer);
+    const line = Speech.queue.shift();
+    Speech.cur = line;
+    Speech.last = line.text;
+    el.subWho.textContent = line.who;
+    el.subText.textContent = line.text;
+    el.sub.classList.remove('hide');
+    const voiced = Voice.play(line.text);
+    const hold = Math.max(line.secs, voiced);
+    clearTimeout(Speech.timer);
+    Speech.timer = setTimeout(Speech.done, hold * 1000);
+  },
+
+  done() {
+    el.sub.classList.add('hide');
+    Speech.cur = null;
+    Speech.gapTimer = setTimeout(Speech.next, SETTINGS.lineGap * 1000);
+  },
+
+  // بيفضي الطابور (إعادة اللعب مثلًا)
+  clear() {
+    clearTimeout(Speech.timer);
+    clearTimeout(Speech.gapTimer);
+    Speech.queue.length = 0;
+    Speech.cur = null;
+    Speech.last = '';
+    el.sub.classList.add('hide');
+    Voice.stop();
+  },
+
+  busy() { return !!Speech.cur; },
+};
+
+// كل الكلام في اللعبة بيمر من هنا
+function say(who, text, seconds) { Speech.push(who, text, seconds); }
 
 function setAct(n) {
   game.act = n;
@@ -958,6 +1170,7 @@ function setAct(n) {
   if (n === 3) el.actPill.textContent = 'الملك';
   if (n === 4) el.actPill.textContent = 'اللي فوقك';
   updateHud();
+  if (n >= 2) saveProgress();
 }
 
 function updateHud() {
@@ -969,7 +1182,7 @@ function updateHud() {
   el.hpbar.style.width = Math.max(0, (game.hp / SETTINGS.playerHp) * 100) + '%';
 }
 
-function resetGame() {
+function resetGame(silent) {
   game.state = 'play';
   game.hp = SETTINGS.playerHp;
   game.bricks = 0;
@@ -988,12 +1201,13 @@ function resetGame() {
   throne.visible = false;
   slaves.forEach((s) => (s.visible = false));
   pile.visible = true;
-  el.menu.classList.add('hide');
-  el.end.classList.add('hide');
+  closeScreens();
   el.hud.classList.remove('hide');
   el.actionBtn.classList.add('hide');
+  Speech.clear();
   setAct(1);
-  say('الحارس', 'افتح عينك. الطوب هناك، والحيطة هناك. مش محتاج تفكر كتير.', 5);
+  if (!silent) say('الحارس', 'افتح عينك. الطوب هناك، والحيطة هناك. مش محتاج تفكر كتير.', 5);
+  clearProgress();
 }
 
 function startMission() {
@@ -1057,6 +1271,7 @@ function meetVizier() {
 
 function finishSlice() {
   game.state = 'end';
+  clearProgress();
   el.endTitle.textContent = 'خلصت الحتة دي';
   el.endLine.textContent = 'قتلت اللي فوقك، وبقيت إنت اللي فوق. وفوقك لسه في حد. السلّم مش بيخلص.';
   el.endBricks.textContent = game.bricks;
@@ -1153,6 +1368,7 @@ function inputVector() {
 }
 
 el.actionBtn.addEventListener('click', doAction);
+el.micBtn.addEventListener('click', Mic.toggle);
 
 function doAction() {
   if (game.state !== 'play' || game.busy) return;
@@ -1247,7 +1463,7 @@ function resize() {
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.fov = w > h ? 50 : 62;      // في العرض الأفقي نوسّع الرؤية
+  camera.fov = w > h ? 56 : 70;      // في العرض الأفقي نوسّع الرؤية
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
@@ -1256,15 +1472,83 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 const clock = new THREE.Clock();
 let wallHeight = 0;
 
+// الناس مابتمشيش في بعض: كل واحد له جسم، ولو دخلوا في بعض بيتزقوا برّه
+const BODY_R = 0.62;
+
+function separatePeople() {
+  const p = player.position;
+  const others = [guard, commander, vizier];
+  for (let i = 0; i < others.length; i++) {
+    const o = others[i];
+    if (!o.visible) continue;
+    pushApart(p, o.position, BODY_R * 2, 0.65, true);
+  }
+  for (let i = 0; i < slaves.length; i++) {
+    if (slaves[i].visible) pushApart(p, slaves[i].position, BODY_R * 2, 0.65, true);
+  }
+  for (let i = 0; i < crowd.length; i++) {
+    pushApart(p, crowd[i].mesh.position, BODY_R * 1.9, 0.6, true);
+  }
+}
+
+// بتزق أول واحد برّه التاني. لو both، الاتنين بيتزقوا.
+function pushApart(a, b, minDist, strength, onlyA) {
+  const dx = a.x - b.x, dz = a.z - b.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.0001 || d >= minDist) return;
+  const push = (minDist - d) * (strength || 0.5);
+  const nx = dx / d, nz = dz / d;
+  a.x += nx * push;
+  a.z += nz * push;
+  if (!onlyA) { b.x -= nx * push; b.z -= nz * push; }
+}
+
+// اللاعب مابيعديش في الحيطة ولا في المنصة
+function blockSolids(pos, r) {
+  for (let i = 0; i < SOLIDS.length; i++) {
+    const b = SOLIDS[i];
+    const dx = pos.x - b.x, dz = pos.z - b.z;
+    const ox = b.hw + r - Math.abs(dx);
+    const oz = b.hd + r - Math.abs(dz);
+    if (ox > 0 && oz > 0) {
+      if (ox < oz) pos.x += (dx >= 0 ? ox : -ox);
+      else pos.z += (dz >= 0 ? oz : -oz);
+    }
+  }
+}
+
+// حركة الزحمة: رايح جاي على مساره، وبيتحرك بالرجلين
+function moveCrowd(dt) {
+  for (let i = 0; i < crowd.length; i++) {
+    const c = crowd[i];
+    const target = c.dir > 0 ? c.lane[1] : c.lane[0];
+    const m = c.mesh.position;
+    const dx = target[0] - m.x, dz = target[1] - m.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.6) {
+      c.dir = -c.dir;                       // وصل الآخر: يلف ويرجع
+    } else {
+      const step = Math.min(d, c.speed * dt);
+      m.x += (dx / d) * step;
+      m.z += (dz / d) * step;
+      c.mesh.rotation.y = Math.atan2(dx, dz);
+      c.walk += dt * 7;
+      animateWalk(c.mesh, true, c.walk);
+    }
+    // مابيخشوش في بعض ولا في اللاعب
+    for (let j = 0; j < crowd.length; j++) {
+      if (j === i) continue;
+      pushApart(m, crowd[j].mesh.position, BODY_R * 1.7, 0.5, true);
+    }
+    pushApart(m, player.position, BODY_R * 1.8, 0.4, true);
+    blockSolids(m, 0.45);
+  }
+}
+
 function update(dt) {
   // الوقت
   game.strikeTimer = Math.max(0, game.strikeTimer - dt);
 
-  // الكلام بيقفل لوحده
-  if (game.subTimer > 0) {
-    game.subTimer -= dt;
-    if (game.subTimer <= 0) el.sub.classList.add('hide');
-  }
 
   /* ---- الحركة ---- */
   if (!game.busy) {
@@ -1286,16 +1570,13 @@ function update(dt) {
     // حدود الساحة
     player.position.x = Math.max(-17, Math.min(17, player.position.x));
     player.position.z = Math.max(-15.5, Math.min(17, player.position.z));
+    // الحيطة والمنصة والناس
+    blockSolids(player.position, 0.55);
+    separatePeople();
   }
 
-  /* ---- الزحمة: ناس بتمشي في دواير ---- */
-  for (let i = 0; i < crowd.length; i++) {
-    const c = crowd[i];
-    c.t += dt * c.speed;
-    c.mesh.position.set(c.cx + Math.cos(c.t) * c.r, 0, c.cz + Math.sin(c.t) * c.r);
-    c.mesh.rotation.y = Math.atan2(-Math.sin(c.t), Math.cos(c.t));
-    animateWalk(c.mesh, true, c.t * 5);
-  }
+  /* ---- الزحمة: ناس بتمشي في مساراتها ---- */
+  moveCrowd(dt);
 
   /* ---- الفصل الأول: شيل ونزّل ---- */
   if (game.act === 1 && !game.busy) {
@@ -1365,6 +1646,7 @@ function update(dt) {
     if (game.idleT === 0) game.guardMode = 'patrol';
 
     if (game.guardMode === 'beat') {
+      pushApart(guard.position, player.position, 1.3, 0.5, false);
       guard.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
       if (dGuard > 1.8) {
         toPlayer.normalize();
@@ -1417,6 +1699,7 @@ function update(dt) {
       commander.position.z += dir.z * 1.5 * dt;
       commander.rotation.y = Math.atan2(dir.x, dir.z);
     }
+    pushApart(commander.position, player.position, 1.3, 0.5, false);
     game.enemyHitTimer -= dt;
     if (dist < 2.4 && game.enemyHitTimer <= 0) {
       game.enemyHitTimer = SETTINGS.enemyHitEvery;
@@ -1426,6 +1709,7 @@ function update(dt) {
       if (game.hp <= 0) {
         game.hp = 0;
         game.state = 'end';
+        clearProgress();
         el.endTitle.textContent = 'متت';
         el.endLine.textContent = 'القائد قتلك. زي ما هو متوقع. جرّب تاني واقرب منه بسرعة.';
         el.endBricks.textContent = game.bricks;
@@ -1465,6 +1749,7 @@ function update(dt) {
       vizier.position.z += dir.z * 1.7 * dt;
       vizier.rotation.y = Math.atan2(dir.x, dir.z);
     }
+    pushApart(vizier.position, player.position, 1.3, 0.5, false);
     game.enemyHitTimer -= dt;
     if (dist < 2.4 && game.enemyHitTimer <= 0) {
       game.enemyHitTimer = SETTINGS.enemyHitEvery;
@@ -1493,10 +1778,14 @@ function update(dt) {
   const wide = window.innerWidth > window.innerHeight;   // شاشة أفقية
   const camTargetY = onThrone ? 8.2 : (wide ? 7.4 : SETTINGS.cameraHeight);
   const camBack = onThrone ? 11.8 : (wide ? 10.6 : SETTINGS.cameraBack);
-  camera.position.x += (player.position.x - camera.position.x) * Math.min(1, dt * 4);
-  camera.position.z += (player.position.z + camBack - camera.position.z) * Math.min(1, dt * 4);
+  // بنحسب مكان الكاميرا المطلوب، وبعدين نحبسه جوه الساحة (مش تخش في حيطة)
+  const wantX = player.position.x;
+  const wantZ = player.position.z + camBack;
+  camera.position.x += (Math.max(-16.5, Math.min(16.5, wantX)) - camera.position.x) * Math.min(1, dt * 4);
+  camera.position.z += (Math.max(-16, Math.min(16.4, wantZ)) - camera.position.z) * Math.min(1, dt * 4);
   camera.position.y += (camTargetY - camera.position.y) * Math.min(1, dt * 4);
-  camera.lookAt(player.position.x, player.position.y + 1.0, player.position.z - (onThrone ? 6 : 3));
+  camera.position.y = Math.max(3.2, camera.position.y);
+  camera.lookAt(player.position.x, player.position.y + 1.5, player.position.z - (onThrone ? 8 : 8));
 
   // الشمس بتتحرك شوية مع اللاعب عشان الظل يفضل حواليه
   sun.position.set(player.position.x + 9, 16, player.position.z + 7);
@@ -1519,7 +1808,7 @@ function loop() {
   animateWalk(player, moved, walkT);
 
   // بره اللعب مفيش مايك
-  if (game.state !== 'play' && (Mic.on || Mic.auto)) Mic.disarm();
+  if (game.state !== 'play' && Mic.on) Mic.stop();
 
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
@@ -1564,23 +1853,137 @@ const Sound = {
 };
 
 
+
+/* ============================================================
+   الحفظ والإعدادات والقوايم
+   ============================================================ */
+
+// تخزين صغير على التليفون: التقدم، الصوت، الصعوبة
+const Store = {
+  get(key, fallback) {
+    try {
+      const raw = localStorage.getItem('toob.' + key);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch (e) { return fallback; }
+  },
+  set(key, value) { try { localStorage.setItem('toob.' + key, JSON.stringify(value)); } catch (e) {} },
+  del(key) { try { localStorage.removeItem('toob.' + key); } catch (e) {} },
+};
+
+const SAVE_KEY = 'save';
+
+// بنحفظ بعد كل فصل، عشان "استمر" يرجعه لنفس المكان
+function saveProgress() {
+  Store.set(SAVE_KEY, { act: game.act, bricks: game.bricks, kills: game.kills, hp: game.hp });
+  refreshContinue();
+}
+
+function clearProgress() {
+  Store.del(SAVE_KEY);
+  refreshContinue();
+}
+
+// زرار "استمر" بيظهر بس لو فيه حاجة محفوظة
+function refreshContinue() {
+  const s = Store.get(SAVE_KEY, null);
+  el.continueBtn.classList.toggle('hide', !s || s.act < 2);
+}
+
+// بيرجع اللعب من الفصل اللي كان فيه
+function resumeGame() {
+  const s = Store.get(SAVE_KEY, null);
+  if (!s || s.act < 2) return false;
+  begin(true);                       // من غير الكلام الافتتاحي
+  game.bricks = s.bricks || 0;
+  game.kills = s.kills || 0;
+  game.hp = Math.max(35, s.hp || SETTINGS.playerHp);
+  startMission();
+  if (s.act >= 3) { commander.visible = false; game.enemyHp = 0; becomeKing(); }
+  if (s.act >= 4) meetVizier();
+  updateHud();
+  return true;
+}
+
+// ---------- الصوت ----------
+function applySound() {
+  const on = Store.get('sound', true);
+  Voice.muted = !on;
+  if (!on) Voice.stop();
+  if (Sound.master) Sound.master.gain.value = on ? 0.4 : 0;
+  el.soundToggle.classList.toggle('on', on);
+  el.soundToggle.setAttribute('aria-checked', on ? 'true' : 'false');
+}
+
+// ---------- الصعوبة ----------
+function applyDifficulty() {
+  const d = Store.get('difficulty', 1);
+  SETTINGS.difficulty = d;
+  Array.prototype.forEach.call(el.diffSeg.children, function (btn) {
+    btn.classList.toggle('on', Number(btn.getAttribute('data-diff')) === d);
+  });
+}
+
+// ---------- فتح وقفل الشاشات ----------
+function showScreen(name) {
+  ['menu', 'how', 'settings', 'end'].forEach(function (k) {
+    el.screens[k].classList.toggle('hide', k !== name);
+  });
+  if (name) game.state = 'menu';
+}
+
+function closeScreens() {
+  ['menu', 'how', 'settings', 'end'].forEach(function (k) { el.screens[k].classList.add('hide'); });
+}
+
+el.howBtn.addEventListener('click', function () { showScreen('how'); });
+el.settingsBtn.addEventListener('click', function () { showScreen('settings'); });
+el.menuBtn.addEventListener('click', function () { showScreen('menu'); refreshContinue(); });
+el.pauseBtn.addEventListener('click', function () {
+  if (game.state === 'play') { game.state = 'menu'; Mic.stop(); showScreen('menu'); refreshContinue(); }
+});
+Array.prototype.forEach.call(document.querySelectorAll('.close-panel'), function (btn) {
+  btn.addEventListener('click', function () {
+    el.screens.how.classList.add('hide');
+    el.screens.settings.classList.add('hide');
+    if (game.state === 'menu') showScreen('menu');
+  });
+});
+el.continueBtn.addEventListener('click', function () { if (!resumeGame()) begin(); });
+el.soundToggle.addEventListener('click', function () {
+  Store.set('sound', !Store.get('sound', true));
+  applySound();
+});
+Array.prototype.forEach.call(el.diffSeg.children, function (btn) {
+  btn.addEventListener('click', function () {
+    Store.set('difficulty', Number(btn.getAttribute('data-diff')));
+    applyDifficulty();
+  });
+});
+el.clearSave.addEventListener('click', function () { clearProgress(); });
+
+
 /* ============================================================
    تشغيل
    ============================================================ */
 
-function begin() {
+function begin(silent) {
   Sound.init();
   Voice.init();
-  Mic.auto = true;
+  applySound();
   Mic.tries = 0;
-  Mic.armSoon(500);
+  Mic.stop();
+  closeScreens();
+  el.micBtn.classList.remove('hide');
   if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume();
   resize();
-  resetGame();
+  resetGame(silent);
 }
 
-el.playBtn.addEventListener('click', begin);
-el.againBtn.addEventListener('click', begin);
+el.playBtn.addEventListener('click', function () { begin(); });
+el.againBtn.addEventListener('click', function () { begin(); });
+applySound();
+applyDifficulty();
+refreshContinue();
 window.addEventListener('pointerdown', () => { Voice.init(); Sound.init(); if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume(); }, { once: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) endStick(); });
 
@@ -1602,12 +2005,13 @@ window.DBG = {
   say: (who, text) => say(who, text, 30),
   voice: (text) => ({ src: VOICE[text] || null, secs: Voice.play(text) }),
   voiceCount: () => Object.keys(VOICE).length,
-  mic: (text) => Mic.reply(text),                 // نجرب الرد من غير مايك
+  mic: (text) => Mic.reply(Array.isArray(text) ? text : [text]),   // نجرب الرد من غير مايك
   match: (text) => matchTalk(text),
-  micUI: (on) => (on ? Mic.open() : Mic.close()),
+  micUI: (on) => (on ? Mic.start() : Mic.stop()),
   micLevel: (v) => Mic.setLevel(v),
   micListening: () => Mic.on,
-  micArm: () => Mic.armSoon(0),
+  micBtn: () => Mic.toggle(),
+  speech: () => ({ cur: Speech.cur ? Speech.cur.text : null, q: Speech.queue.length, last: Speech.last }),
   guard: () => ({ mode: game.guardMode, idle: +game.idleT.toFixed(1), pos: guard.position.toArray().map(v => +v.toFixed(2)), hp: game.hp }),
   micOverlay: () => !el.micWrap.classList.contains('hide'),
 };
