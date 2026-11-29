@@ -39,7 +39,7 @@ cp -r "$GAME"/index.html "$GAME"/style.css "$GAME"/game.js "$GAME"/vendor "$GAME
 "$BT/aapt2" compile --dir res -o res.zip
 "$BT/aapt2" link -o build/app-unsigned.apk -I "$AJ" \
   --manifest AndroidManifest.xml res.zip -A assets --java gen \
-  --min-sdk-version 21 --target-sdk-version 34 --version-code 7 --version-name 1.6
+  --min-sdk-version 21 --target-sdk-version 34 --version-code 8 --version-name 1.7
 
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ" -d classes \
   gen/com/manara/toobdam/R.java java/com/manara/toobdam/MainActivity.java
@@ -49,6 +49,6 @@ javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ" 
 "$BT/zipalign" -f -p 4 build/app-unsigned.apk build/app-aligned.apk
 
 "$BT/apksigner" sign --ks "$KS" --ks-pass env:KEYSTORE_PASS --key-pass env:KEYSTORE_PASS \
-  --ks-key-alias toob --out build/toob-wadam-1.6.apk build/app-aligned.apk
-"$BT/apksigner" verify --print-certs build/toob-wadam-1.6.apk | head -5
-ls -l build/toob-wadam-1.6.apk
+  --ks-key-alias toob --out build/toob-wadam-1.7.apk build/app-aligned.apk
+"$BT/apksigner" verify --print-certs build/toob-wadam-1.7.apk | head -5
+ls -l build/toob-wadam-1.7.apk
