@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#140d06">
+<title>طوب ودَم</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="game"></canvas>
+
+  <!-- فوق: المهمة والعداد -->
+  <div id="hud" class="hide">
+    <div class="toprow">
+      <div class="pill" id="actPill">العبد</div>
+      <div class="pill" id="scorePill">طوب: <b id="bricks">0/6</b></div>
+    </div>
+    <div id="hpwrap"><div id="hpbar"></div></div>
+  </div>
+
+  <!-- الكلام -->
+  <div id="sub" class="hide">
+    <div id="subWho">الحارس</div>
+    <div id="subText">...</div>
+  </div>
+
+  <!-- زرار الحركة الوحيد -->
+  <button id="actionBtn" class="hide">اضرب</button>
+
+  <!-- شاشة البداية -->
+  <div id="menu" class="screen">
+    <div class="card">
+      <h1>طوب ودَم</h1>
+      <p class="sub">إنت عبد. بتشيل طوب. واحد فوقك بيشتمك. والسلّم طويل.</p>
+      <ul class="tips">
+        <li>اسحب بإيدك في أي حتة في الشاشة = تمشي.</li>
+        <li>قرّب من الطوب وهو هيتشال لوحده، وقرّب من الحيطة وهو هينزل.</li>
+        <li>لما المأمورية تيجي، الزرار الأحمر بيبقى سلاحك.</li>
+      </ul>
+      <button id="playBtn" class="big">ابدأ الشغل</button>
+      <p class="hint">دي أول حتة من اللعبة. مش اللعبة كلها.</p>
+    </div>
+  </div>
+
+  <!-- شاشة النهاية -->
+  <div id="end" class="screen hide">
+    <div class="card">
+      <h1 id="endTitle">خلصت الحتة دي</h1>
+      <p id="endLine" class="sub">السلّم لسه مكمل فوق.</p>
+      <div class="stats">
+        <div><span>طوب</span><b id="endBricks">0</b></div>
+        <div><span>قتلت</span><b id="endKills">0</b></div>
+        <div><span>وصلت لـ</span><b id="endRank">ملك</b></div>
+      </div>
+      <button id="againBtn" class="big">العب تاني</button>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
