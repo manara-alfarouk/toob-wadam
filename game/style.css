@@ -87,21 +87,6 @@ html, body {
 
 /* ---------- المايك ---------- */
 
-#micChip {
-  position: absolute;
-  left: calc(16px + env(safe-area-inset-left));
-  bottom: calc(24px + env(safe-area-inset-bottom));
-  padding: 10px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(214, 168, 90, .5);
-  background: rgba(18, 11, 5, .92);
-  color: #ffd98a;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 #micwrap {
   position: absolute;
   left: calc(16px + env(safe-area-inset-left));

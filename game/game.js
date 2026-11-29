@@ -30,8 +30,8 @@ const SETTINGS = {
   playerHp: 100,
   strikeDamage: 34,        // الضربة الواحدة
   enemyHitEvery: 1.5,      // كل قد إيه العدو بيضرب
-  idleLimit: 7,            // توقف كام ثانية قبل ما الحارس يزهق وييجي يضربك
-  stickEvery: 1.3,         // كل قد إيه العصاية بتنزل
+  idleLimit: 2.5,          // توقف كام ثانية قبل ما الحارس يزهق وييجي يضربك
+  stickEvery: 1.0,         // كل قد إيه العصاية بتنزل
   stickDamage: 6,          // الضربة بتاخد كام من صحتك
 
   // ---------- الألوان ----------
@@ -193,7 +193,7 @@ for (let i = -2; i <= 2; i++) {
 
 // هرم بعيد
 const pyramid = new THREE.Mesh(
-  new THREE.ConeGeometry(26, 20, 4),
+  new THREE.ConeGeometry(34, 26, 4),
   new THREE.MeshStandardMaterial({ color: 0x7d6444, roughness: 1 })
 );
 // جبال بعيدة في الخلف — سيلويت بسيط يقفل الأفق
@@ -211,7 +211,7 @@ const pyramid = new THREE.Mesh(
   scene.add(hill);
 });
 
-pyramid.position.set(-14, 8, -46);
+pyramid.position.set(-18, 12, -44);
 pyramid.rotation.y = Math.PI / 4;
 scene.add(pyramid);
 
@@ -462,6 +462,49 @@ for (let i = 0; i < 4; i++) makeSlave(i);
 
 
 /* ============================================================
+   السكينة والزحمة
+   ============================================================ */
+
+// سكينة مرمية على الأرض — تاخدها وتخبط الحارس في ضهره
+const knife = new THREE.Group();
+{
+  const blade = new THREE.Mesh(
+    new THREE.BoxGeometry(0.07, 0.46, 0.13),
+    new THREE.MeshStandardMaterial({ color: 0xcfd3d6, metalness: .35, roughness: .45, flatShading: true })
+  );
+  blade.position.y = 0.24;
+  const grip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.09, 0.2, 0.11),
+    new THREE.MeshStandardMaterial({ color: 0x5a3a1e, roughness: 1, flatShading: true })
+  );
+  grip.position.y = -0.1;
+  knife.add(blade);
+  knife.add(grip);
+  knife.rotation.z = Math.PI / 2;      // مرمية على الأرض
+  knife.position.set(2.6, 0.1, 4.6);
+  scene.add(knife);
+}
+
+// زحمة: ناس بتمشي في دواير حوالين الساحة
+const crowd = [];
+for (let i = 0; i < 14; i++) {
+  const person = makePerson({
+    color: [0xb5651d, 0x2f4470, 0x6b4b8a, 0x8d5a2b, 0x2f6b4f][i % 5],
+    bodyH: 0.95 + (i % 3) * 0.05,
+  });
+  scene.add(person);
+  crowd.push({
+    mesh: person,
+    t: (i / 14) * Math.PI * 2,
+    speed: 0.28 + (i % 3) * 0.05,
+    cx: (i % 2 ? -7 : 7) + (i % 4),
+    cz: -4 + (i % 5) * 2.2,
+    r: 2.8 + (i % 4) * 1.2,
+  });
+}
+
+
+/* ============================================================
    ٥) حالات اللعب
    ============================================================ */
 
@@ -472,6 +515,8 @@ const game = {
   idleT: 0,             // قد إيه واقف من غير شغل
   lastPx: 0, lastPz: 0,
   guardHitTimer: 0,
+  hasKnife: false,
+  guardDead: false,
   act: 1,               // 1 عبد | 2 مأمورية | 3 ملك | 4 الوزير
   hp: SETTINGS.playerHp,
   bricks: 0,
@@ -503,7 +548,6 @@ const el = {
   endBricks: document.getElementById('endBricks'),
   endKills: document.getElementById('endKills'),
   endRank: document.getElementById('endRank'),
-  micChip: document.getElementById('micChip'),
   micWrap: document.getElementById('micwrap'),
   micBars: document.getElementById('micbars'),
   micHeard: document.getElementById('micheard'),
@@ -567,6 +611,14 @@ const VOICE = {
   "متتكلمش معايا. إنت بتشيل، أنا بقرر.": 'voice/r10.mp3',
   "آه، اشتكي. أنا كمان اشتكيت، ومحدش سمعني.": 'voice/r11.mp3',
   "خلص كلامك؟ الطوب مستنيك.": 'voice/r12.mp3',
+  "واحد. مفيش حد شاف.": 'voice/k01.mp3',
+  "الحارس وقع. ومحدش سأل عنه.": 'voice/k02.mp3',
+  "كنت فاكر إنك هتعيش أكتر من كده.": 'voice/k03.mp3',
+  "شفت السكينة في إيده. خدتها.": 'voice/k04.mp3',
+  "شوفوا العبد بيعمل إيه.": 'voice/cr01.mp3',
+  "سيبه، ده مجنون.": 'voice/cr02.mp3',
+  "أنا مش شايف حاجة. أنت شوفت حاجة؟": 'voice/cr03.mp3',
+  "إنت واقف ليه؟ إيدك مش بتشتغل، أنا هشغلها.": 'voice/g12.mp3',
 };
 // ==== VOICE MAP END ====
 
@@ -594,6 +646,9 @@ const Voice = {
       a.currentTime = 0;
       const pr = a.play();
       if (pr && pr.catch) pr.catch(function () {});
+
+
+
       this.cur = a;
     } catch (e) { return 0; }
     const d = a.duration;
@@ -703,9 +758,8 @@ const Mic = {
     if (!Mic.auto || Mic.on) return;
     if (game.state !== 'play') return;
     if (!Mic.supported()) { Mic.giveUp(); return; }
-    // مايسمعش صوته هو: لو فيه جملة صوتية شغالة، استنى
-    const v = Voice.cur;
-    if (v && !v.paused && !v.ended && v.currentTime > 0) { Mic.armSoon(500); return; }
+    // بيتسلح على طول، حتى لو فيه جملة صوتية بتتكلم — ولو سمع صوته هو
+    // بنرمي النتيجة في onResult بدل ما نرد عليها
     Mic.on = true;
     Mic.speaking = false;
     try {
@@ -732,20 +786,14 @@ const Mic = {
   },
 
   // المايك وقف خالص (إذن أو مفيش خدمة) — بيظهر زرار صغير عشان يرجع
+  // المايك وقع (إذن أو مفيش خدمة): بيسكت لوحده من غير أي زرار.
+  // الطريق الوحيد إنه يرجع: تقفل اللعبة وتفتحها تاني — وأول ما تفتح بيتسلح لوحده.
   giveUp() {
     Mic.auto = false;
     clearTimeout(Mic.maxTimer);
     if (Mic.on) { try { window.AndroidMic.stop(); } catch (e) {} }
     Mic.on = false;
     Mic.hideOverlay();
-    el.micChip.classList.remove('hide');
-  },
-
-  retry() {
-    el.micChip.classList.add('hide');
-    Mic.auto = true;
-    Mic.tries = 0;
-    Mic.armSoon(100);
   },
 
   disarm() {
@@ -804,6 +852,12 @@ window.MicBridge = {
   onResult(t) {
     Mic.on = false;
     clearTimeout(Mic.maxTimer);
+    const v = Voice.cur;
+    if (v && !v.paused && !v.ended && v.currentTime > 0) {
+      Mic.hideOverlay();
+      Mic.armSoon(300);
+      return;
+    }
     Mic.showOverlay(t || '...');
     if (t) Mic.reply(t);
     clearTimeout(Mic.closeTimer);
@@ -1048,9 +1102,43 @@ el.actionBtn.addEventListener('click', doAction);
 function doAction() {
   if (game.state !== 'play' || game.busy) return;
 
-  if (game.act === 2) strike(commander);
+  if (game.act === 1 && game.hasKnife) stabGuard();
+  else if (game.act === 2) strike(commander);
   else if (game.act === 4) strike(vizier);
   else if (game.act === 3) shout();
+}
+
+// طعنة في الضهر: لازم تكون قريب منه وهو باصص بعيد عنك
+function stabGuard() {
+  if (game.guardDead || game.strikeTimer > 0) return;
+  game.strikeTimer = 0.6;
+  const d = player.position.distanceTo(guard.position);
+  if (d > 2.5) {
+    say('إنت', 'لازم أقرّب أكتر.', 2);
+    return;
+  }
+  const toGuard = new THREE.Vector3().subVectors(guard.position, player.position).normalize();
+  const guardLook = new THREE.Vector3(Math.sin(guard.rotation.y), 0, Math.cos(guard.rotation.y));
+  // لو إنت قدامه (بيبص عليك) مش هتقدر تغدر بيه
+  if (guardLook.dot(toGuard) < -0.15) {
+    game.hp = Math.max(1, game.hp - 12);
+    updateHud();
+    Sound.hurt();
+    say('الحارس', pickLine(LINES.guard), 3);
+    return;
+  }
+  game.guardDead = true;
+  game.kills++;
+  Sound.hit();
+  guard.rotation.x = -1.45;
+  guard.position.y = 0.28;
+  el.actionBtn.classList.add('hide');
+  say('', 'الحارس وقع. ومحدش سأل عنه.', 4);
+  // الزحمة بتتكلم في اللي حصل
+  setTimeout(function () {
+    say('واحد من الناس', pickLine(['شوفوا العبد بيعمل إيه.', 'سيبه، ده مجنون.', 'أنا مش شايف حاجة. أنت شوفت حاجة؟']), 3.4);
+  }, 4200);
+  updateHud();
 }
 
 function shout() {
@@ -1145,6 +1233,15 @@ function update(dt) {
     player.position.z = Math.max(-15.5, Math.min(17, player.position.z));
   }
 
+  /* ---- الزحمة: ناس بتمشي في دواير ---- */
+  for (let i = 0; i < crowd.length; i++) {
+    const c = crowd[i];
+    c.t += dt * c.speed;
+    c.mesh.position.set(c.cx + Math.cos(c.t) * c.r, 0, c.cz + Math.sin(c.t) * c.r);
+    c.mesh.rotation.y = Math.atan2(-Math.sin(c.t), Math.cos(c.t));
+    animateWalk(c.mesh, true, c.t * 5);
+  }
+
   /* ---- الفصل الأول: شيل ونزّل ---- */
   if (game.act === 1 && !game.busy) {
     const dPile = player.position.distanceTo(pile.position);
@@ -1180,15 +1277,27 @@ function update(dt) {
       }
     }
 
-    // الحارس بيشتم كل شوية
+    // الحارس بيشتم كل شوية — ولو مات بيسكت
     game.guardTimer -= dt;
+    if (game.guardDead) game.guardTimer = 999;
     if (game.guardTimer <= 0) {
       game.guardTimer = 8 + Math.random() * 4;
       say('الحارس', pickLine(LINES.guard), 4.4);
       Sound.voice();
     }
 
+    // ---- السكينة: لو قربت منها بتاخدها ----
+    if (!game.hasKnife && !game.guardDead && player.position.distanceTo(knife.position) < 1.7) {
+      game.hasKnife = true;
+      knife.visible = false;
+      Sound.pickup();
+      el.actionBtn.textContent = 'اضرب';
+      el.actionBtn.classList.remove('hide');
+      say('', 'شفت السكينة في إيده. خدتها.', 3.2);
+    }
+
     // ---- الحارس بيلف، ولو وقفت عن الشغل بييجي يضربك بالعصا ----
+    if (game.guardDead) game.idleT = 0;
     const movedNow = Math.hypot(player.position.x - game.lastPx, player.position.z - game.lastPz) > 0.012;
     game.lastPx = player.position.x;
     game.lastPz = player.position.z;
@@ -1204,8 +1313,8 @@ function update(dt) {
       guard.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
       if (dGuard > 1.8) {
         toPlayer.normalize();
-        guard.position.x += toPlayer.x * 2.8 * dt;
-        guard.position.z += toPlayer.z * 2.8 * dt;
+        guard.position.x += toPlayer.x * 3.9 * dt;
+        guard.position.z += toPlayer.z * 3.9 * dt;
         animateWalk(guard, true, performance.now() / 130);
       } else {
         animateWalk(guard, false, 0);
@@ -1221,10 +1330,8 @@ function update(dt) {
             game.hp = 35;
             updateHud();
             say('الحارس', 'قوم. مش هتخلص بالسهولة دي. شيل الطوب.', 3.4);
-          } else if (Math.random() < 0.5) {
-            say('الحارس', 'يلا يا عبد، يلا يا كلب.', 2.6);
           } else {
-            say('الحارس', pickLine(LINES.guard), 3.2);
+            say('الحارس', pickLine(['يلا يا عبد، يلا يا كلب.', 'إنت واقف ليه؟ إيدك مش بتشتغل، أنا هشغلها.'].concat(LINES.guard)), 3.2);
           }
         }
       }
@@ -1410,14 +1517,13 @@ function begin() {
   Sound.init();
   Voice.init();
   Mic.auto = true;
-  el.micChip.classList.add('hide');
-  Mic.armSoon(700);
+  Mic.tries = 0;
+  Mic.armSoon(500);
   if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume();
   resize();
   resetGame();
 }
 
-el.micChip.addEventListener('click', (e) => { e.stopPropagation(); Mic.retry(); });
 el.playBtn.addEventListener('click', begin);
 el.againBtn.addEventListener('click', begin);
 window.addEventListener('pointerdown', () => { Voice.init(); Sound.init(); if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume(); }, { once: true });
