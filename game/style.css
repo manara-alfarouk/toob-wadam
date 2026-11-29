@@ -84,6 +84,57 @@ html, body {
 }
 #actionBtn:active { transform: scale(.95); filter: brightness(1.1); }
 
+
+/* ---------- المايك ---------- */
+
+#micBtn {
+  position: absolute;
+  left: calc(16px + env(safe-area-inset-left));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: 92px; height: 92px;
+  border-radius: 50%;
+  border: 2px solid rgba(214, 168, 90, .45);
+  background: radial-gradient(circle at 35% 30%, #2c2116, #140d06);
+  color: #ffd98a;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+  transition: box-shadow .15s, border-color .15s, transform .1s;
+}
+#micBtn svg { width: 36px; height: 36px; }
+#micBtn:active { transform: scale(.95); }
+#micBtn.on {
+  border-color: #ff7b54;
+  color: #ffe9b8;
+  box-shadow: 0 0 0 7px rgba(255, 123, 84, .16), 0 8px 24px rgba(190, 60, 30, .4);
+}
+
+#micwrap {
+  position: absolute;
+  left: calc(16px + env(safe-area-inset-left));
+  top: calc(100px + env(safe-area-inset-top));
+  width: 196px;
+  background: rgba(18, 11, 5, .92);
+  border: 1px solid rgba(214, 168, 90, .3);
+  border-radius: 14px;
+  padding: 8px 10px;
+  text-align: right;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
+}
+#micheard { font-size: 12px; line-height: 1.5; color: #e8d8ba; min-height: 18px; margin-bottom: 6px; }
+#micbars { display: flex; align-items: flex-end; gap: 4px; height: 28px; direction: ltr; }
+#micbars i {
+  flex: 1; height: 3px; border-radius: 3px;
+  background: linear-gradient(180deg, #ffd98a, #ff7b54);
+  transition: height .08s linear;
+}
+
+@media (orientation: landscape) {
+  #micBtn { width: 76px; height: 76px; }
+  #micBtn svg { width: 30px; height: 30px; }
+  #micwrap { top: calc(84px + env(safe-area-inset-top)); width: 170px; }
+}
+
 /* ---------- الشاشات ---------- */
 
 .screen {
@@ -137,7 +188,7 @@ button.big:active { transform: translateY(1px); filter: brightness(.95); }
 @media (orientation: landscape) {
   #sub {
     left: auto;
-    right: calc(10px + env(safe-area-inset-right));
+    right: calc(104px + env(safe-area-inset-right));
     width: 52%;
     max-width: 460px;
     bottom: calc(10px + env(safe-area-inset-bottom));

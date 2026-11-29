@@ -402,6 +402,10 @@ const el = {
   endBricks: document.getElementById('endBricks'),
   endKills: document.getElementById('endKills'),
   endRank: document.getElementById('endRank'),
+  micBtn: document.getElementById('micBtn'),
+  micWrap: document.getElementById('micwrap'),
+  micBars: document.getElementById('micbars'),
+  micHeard: document.getElementById('micheard'),
   playBtn: document.getElementById('playBtn'),
   againBtn: document.getElementById('againBtn'),
 };
@@ -450,6 +454,18 @@ const VOICE = {
   "... كنت فاكر إنك مش هتقدر.": 'voice/n07.mp3',
   "... ده مش عدل.": 'voice/n08.mp3',
   "أهو ده اللي أنا بقوله. اشتغلت. يعني ممكن تشتغل. يعني إنت مش غبي، إنت بس كسول.": 'voice/n09.mp3',
+  "اسكت، مش عايز أسمع لك صوت.": 'voice/r01.mp3',
+  "إنت بتهددني؟ إنت؟": 'voice/r02.mp3',
+  "كلام كتير من عبد مفيهوش طوب.": 'voice/r03.mp3',
+  "سامعك. وبرضه مش مهتم.": 'voice/r04.mp3',
+  "قول تاني، بس المرة دي وإنت شايل.": 'voice/r05.mp3',
+  "إنت فاكر إن الكلام بيعمل حاجة؟": 'voice/r06.mp3',
+  "أه. حلو. شيل الطوب.": 'voice/r07.mp3',
+  "ربنا يهديك... ولا لأ، خليك كده.": 'voice/r08.mp3',
+  "إنت بتكلم مين؟": 'voice/r09.mp3',
+  "متتكلمش معايا. إنت بتشيل، أنا بقرر.": 'voice/r10.mp3',
+  "آه، اشتكي. أنا كمان اشتكيت، ومحدش سمعني.": 'voice/r11.mp3',
+  "خلص كلامك؟ الطوب مستنيك.": 'voice/r12.mp3',
 };
 // ==== VOICE MAP END ====
 
@@ -486,6 +502,180 @@ const Voice = {
   stop() {
     if (this.cur) { try { this.cur.pause(); this.cur.currentTime = 0; } catch (e) {} this.cur = null; }
   },
+};
+
+
+/* ============================================================
+   المايك — إنت بتتكلم، واللي فوقك بيرد من جُمل مكتوبة
+   مفيش AI ومفيش سيرفر: بنشوف كلمة في كلامك ونختار جملة مناسبة.
+   الكلام بيتحوّل لنص بمايك الأندرويد (SpeechRecognizer) — الكود في
+   MainActivity.java، واللعبة بتكلمه من خلال AndroidMic.
+   ============================================================ */
+
+const G = LINES.guard;
+const V = LINES.vizier;
+
+// كل نوع كلام وليه جُمل رد. لو مفيش تطابق، بيرد رد زهقان.
+const TALK_BACK = {
+  guard: {
+    threat:  ['إنت بتهددني؟ إنت؟', 'كلام كتير من عبد مفيهوش طوب.'],
+    insult:  ['كلام كتير من عبد مفيهوش طوب.', 'إنت فاكر إن الكلام بيعمل حاجة؟'],
+    pain:    [G[6]],                       // امبارح كنت بتشكي من ضهرك...
+    food:    ['أه. حلو. شيل الطوب.', G[7]], // لو اشتغلت كويس ممكن نبقى نأكلك
+    leave:   ['إنت فاكر إن الكلام بيعمل حاجة؟', 'سامعك. وبرضه مش مهتم.'],
+    sorry:   ['ربنا يهديك... ولا لأ، خليك كده.'],
+    thanks:  ['سامعك. وبرضه مش مهتم.', 'أه. حلو. شيل الطوب.'],
+    king:    [G[3]],                       // الطوب ده هيبقى هرم
+    why:     [G[4]],                       // سؤال بجد: إنت ليه لسه عايش؟
+    dismiss: ['اسكت، مش عايز أسمع لك صوت.', 'قول تاني، بس المرة دي وإنت شايل.'],
+  },
+  vizier: {
+    threat:  [V[2]],                       // كل اللي تحتك ملكك... وأنا
+    insult:  [V[0]],                       // إنت فاكر إنك ملك؟
+    pain:    [V[3]],                       // قعدتك حلوة؟ أنا اللي جبتها
+    leave:   [V[1]],                       // الملك بيحكم، وأنا بحكم الملك
+    dismiss: [V[1]],
+  },
+};
+
+// الكلمات اللي بنطابقها في كلامه (بتتقارن بعد تنضيف الحروف)
+const INTENTS = [
+  { id: 'threat', words: ['هقتلك', 'اقتلك', 'هخبطك', 'هضربك', 'هدبحك', 'هخلص منك', 'هكسرك'] },
+  { id: 'insult', words: ['كلب', 'حقير', 'قذر', 'وسخ', 'غبي', 'حيوان', 'تافه', 'خس', 'نتن'] },
+  { id: 'sorry',  words: ['اسف', 'معلش', 'سامحني', 'غلطت', 'مش هعمل'] },
+  { id: 'pain',   words: ['تعبان', 'قادر', 'ضهري', 'وجع', 'عيان', 'حران', 'عطشان', 'جعان'] },
+  { id: 'food',   words: ['اكل', 'عيش', 'ميه', 'مياه', 'شرب', 'فطار', 'غدا'] },
+  { id: 'leave',  words: ['سبني', 'امشي', 'اطلع', 'حررني', 'فكني', 'سيبني'] },
+  { id: 'thanks', words: ['شكرا', 'تسلم', 'ربنا', 'جزاك'] },
+  { id: 'king',   words: ['ملك', 'العرش', 'عرش'] },
+  { id: 'why',    words: ['ليه', 'ازاي', 'لماذا'] },
+];
+
+// بيشيل التشكيل ويوحّد الحروف عشان المقارنة تبقى سهلة
+function normalizeAr(s) {
+  return String(s)
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\u0621-\u064Aa-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// بيرجع نوع الكلام (threat / insult / ...) أو null لو مفهمش حاجة
+function matchTalk(raw) {
+  const words = normalizeAr(raw).split(' ').filter(Boolean);
+  for (let i = 0; i < INTENTS.length; i++) {
+    const list = INTENTS[i].words;
+    for (let j = 0; j < list.length; j++) {
+      const k = normalizeAr(list[j]);
+      for (let w = 0; w < words.length; w++) {
+        const word = words[w];
+        if (word === k || word.indexOf(k) === 0 || (k.length > 4 && word.indexOf(k) > -1)) {
+          return INTENTS[i].id;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+const Mic = {
+  on: false,
+  maxTimer: 0,
+  closeTimer: 0,
+
+  // المايك موجود؟ (جوه التطبيق بس — المتصفح مالوش مايك)
+  supported() {
+    return !!(window.AndroidMic && window.AndroidMic.available && window.AndroidMic.available());
+  },
+
+  open() {
+    el.micWrap.classList.remove('hide');
+    el.micBtn.classList.add('on');
+    el.micHeard.textContent = 'اتكلم...';
+    Mic.setLevel(0);
+  },
+  close() {
+    el.micBtn.classList.remove('on');
+    el.micWrap.classList.add('hide');
+    Mic.setLevel(0);
+  },
+
+  // شريط المستوى: بيترسم من مستوى الصوت الحقيقي اللي جاي من الأندرويد
+  setLevel(v) {
+    const bars = el.micBars.children;
+    const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 150;
+    for (let i = 0; i < bars.length; i++) {
+      const wobble = 0.45 + 0.55 * Math.abs(Math.sin((i + 1) * 1.9 + t));
+      bars[i].style.height = (3 + Math.round(25 * v * wobble)) + 'px';
+    }
+  },
+
+  start() {
+    if (Mic.on) { Mic.stop(); return; }
+    if (!Mic.supported()) {
+      say('الحارس', 'المايك شغال جوه التطبيق بس. هنا كمّل باللمس.', 3.6);
+      return;
+    }
+    Voice.stop();
+    Mic.on = true;
+    Mic.open();
+    clearTimeout(Mic.closeTimer);
+    try { window.AndroidMic.start(); } catch (e) { Mic.fail(9); return; }
+    clearTimeout(Mic.maxTimer);
+    Mic.maxTimer = setTimeout(() => Mic.stop(), 10000);   // حد أقصى ١٠ ثواني
+  },
+
+  stop() {
+    if (!Mic.on) return;
+    Mic.on = false;
+    clearTimeout(Mic.maxTimer);
+    try { window.AndroidMic.stop(); } catch (e) {}
+    el.micHeard.textContent = 'لحظة...';
+    clearTimeout(Mic.closeTimer);
+    Mic.closeTimer = setTimeout(() => Mic.close(), 2400);
+  },
+
+  heard(text) { el.micHeard.textContent = text; },
+
+  // المفهموش حاجة (أو مفيش كلام) — برضه بيرد رد زهقان
+  fail(code) {
+    Mic.on = false;
+    clearTimeout(Mic.maxTimer);
+    if (code === 6 || code === 7) { Mic.reply(null); return; }
+    el.micHeard.textContent = (code === 8)
+      ? 'محتاج إذن المايك عشان تكلّمه.'
+      : 'المايك مش متاح دلوقتي. كمّل باللمس.';
+    clearTimeout(Mic.closeTimer);
+    Mic.closeTimer = setTimeout(() => Mic.close(), 2800);
+  },
+
+  reply(text) {
+    clearTimeout(Mic.closeTimer);
+    Mic.closeTimer = setTimeout(() => Mic.close(), 1100);
+    const kingStage = game.act >= 3;
+    const pool = kingStage ? TALK_BACK.vizier : TALK_BACK.guard;
+    const id = text ? matchTalk(text) : null;
+    const list = (id && pool[id]) ? pool[id] : pool.dismiss;
+    say(kingStage ? 'الوزير' : 'الحارس', pickLine(list), 5.5);
+  },
+};
+
+// الأندرويد بينده على الدوال دي
+window.MicBridge = {
+  onStart() { Mic.heard('سامعك...'); },
+  onLevel(v) { if (Mic.on) Mic.setLevel(v); },
+  onEnd() { Mic.heard('لحظة...'); },
+  onPartial(t) { if (t) Mic.heard(t); },
+  onResult(t) {
+    Mic.on = false;
+    clearTimeout(Mic.maxTimer);
+    Mic.heard(t || '...');
+    Mic.reply(t);
+  },
+  onError(code) { Mic.fail(code); },
 };
 
 function say(who, text, seconds) {
@@ -994,11 +1184,13 @@ const Sound = {
 function begin() {
   Sound.init();
   Voice.init();
+  el.micBtn.classList.remove('hide');
   if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume();
   resize();
   resetGame();
 }
 
+el.micBtn.addEventListener('click', (e) => { e.stopPropagation(); Mic.start(); });
 el.playBtn.addEventListener('click', begin);
 el.againBtn.addEventListener('click', begin);
 window.addEventListener('pointerdown', () => { Voice.init(); Sound.init(); if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume(); }, { once: true });
@@ -1022,4 +1214,9 @@ window.DBG = {
   say: (who, text) => say(who, text, 30),
   voice: (text) => ({ src: VOICE[text] || null, secs: Voice.play(text) }),
   voiceCount: () => Object.keys(VOICE).length,
+  mic: (text) => Mic.reply(text),                 // نجرب الرد من غير مايك
+  match: (text) => matchTalk(text),
+  micUI: (on) => (on ? Mic.open() : Mic.close()),
+  micLevel: (v) => Mic.setLevel(v),
+  micListening: () => Mic.on,
 };
