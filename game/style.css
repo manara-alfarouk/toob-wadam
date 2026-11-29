@@ -1,0 +1,149 @@
+/* ============================================================
+   ستايل طوب ودَم
+   ============================================================ */
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #140d06;
+  color: #f6e6c8;
+  font-family: "Segoe UI", Tahoma, "Noto Kufi Arabic", "Cairo", system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden; }
+#game { display: block; width: 100%; height: 100%; touch-action: none; }
+
+/* ---------- فوق ---------- */
+
+#hud {
+  position: absolute; top: 0; left: 0; right: 0;
+  padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
+  pointer-events: none;
+}
+.toprow { display: flex; gap: 8px; justify-content: center; align-items: center; }
+
+.pill {
+  background: rgba(28, 18, 8, .72);
+  border: 1px solid rgba(214, 168, 90, .28);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  color: #d8bd90;
+  backdrop-filter: blur(6px);
+}
+.pill b { color: #ffe9b8; }
+#actPill { font-weight: 700; color: #ffd98a; }
+
+#hpwrap {
+  margin: 9px auto 0; width: 74%; max-width: 300px; height: 8px;
+  border-radius: 999px; background: rgba(20, 10, 4, .75);
+  border: 1px solid rgba(214, 168, 90, .22); overflow: hidden;
+}
+#hpbar { height: 100%; width: 100%; background: linear-gradient(90deg, #c0392b, #ff7b54); transition: width .15s; }
+
+/* ---------- الكلام ---------- */
+
+#sub {
+  position: absolute;
+  left: 10px; right: 10px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  max-width: 460px;
+  margin: 0 auto;
+  background: rgba(18, 11, 5, .88);
+  border: 1px solid rgba(214, 168, 90, .3);
+  border-radius: 16px;
+  padding: 12px 14px;
+  text-align: right;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .5);
+}
+#subWho { font-size: 12px; color: #d9a441; margin-bottom: 5px; font-weight: 700; }
+#subText { font-size: 15px; line-height: 1.65; color: #fbeed2; }
+
+/* ---------- زرار الحركة ---------- */
+
+#actionBtn {
+  position: absolute;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: 92px; height: 92px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 190, 120, .55);
+  background: radial-gradient(circle at 35% 30%, #e05a3a, #8e2418);
+  color: #fff3dd;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(190, 60, 30, .45);
+  cursor: pointer;
+}
+#actionBtn:active { transform: scale(.95); filter: brightness(1.1); }
+
+/* ---------- الشاشات ---------- */
+
+.screen {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  background: radial-gradient(circle at 50% 35%, rgba(70, 44, 18, .62), rgba(10, 6, 2, .94) 72%);
+  z-index: 5;
+}
+.card {
+  width: 100%; max-width: 380px;
+  background: rgba(24, 15, 7, .93);
+  border: 1px solid rgba(214, 168, 90, .28);
+  border-radius: 22px;
+  padding: 22px 18px;
+  text-align: center;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .6);
+}
+.card h1 { font-size: 28px; margin-bottom: 8px; color: #ffd98a; }
+.card .sub { color: #d5c3a3; font-size: 14px; line-height: 1.75; margin-bottom: 14px; }
+
+.tips { list-style: none; text-align: right; font-size: 13.5px; line-height: 1.95; color: #e8d8ba; margin-bottom: 18px; }
+.tips li::before { content: "•"; color: #d9a441; margin-inline-end: 8px; font-weight: 700; }
+
+button.big {
+  width: 100%; padding: 16px;
+  font-size: 19px; font-weight: 700; font-family: inherit;
+  color: #2a1405;
+  background: linear-gradient(180deg, #f0c273, #c8912f);
+  border: none; border-radius: 16px;
+  box-shadow: 0 8px 22px rgba(200, 145, 47, .3);
+  cursor: pointer;
+}
+button.big:active { transform: translateY(1px); filter: brightness(.95); }
+
+.hint { margin-top: 14px; font-size: 12.5px; color: #a99372; }
+
+.stats { display: flex; gap: 8px; margin: 6px 0 18px; }
+.stats div {
+  flex: 1; background: rgba(46, 30, 14, .85);
+  border: 1px solid rgba(214, 168, 90, .18);
+  border-radius: 14px; padding: 10px 4px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.stats span { font-size: 12px; color: #bda883; }
+.stats b { font-size: 18px; color: #ffe9b8; }
+
+.hide { display: none !important; }
+
+/* ---------- بالعرض (الموبايل أفقي) ---------- */
+@media (orientation: landscape) {
+  #sub {
+    left: auto;
+    right: calc(10px + env(safe-area-inset-right));
+    width: 52%;
+    max-width: 460px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    padding: 9px 12px;
+  }
+  #subText { font-size: 14px; }
+  #hpwrap { width: 44%; }
+  #actionBtn { width: 76px; height: 76px; font-size: 14px; }
+}
