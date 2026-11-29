@@ -623,13 +623,15 @@ function makePerson(opts) {
   // دراعين: مفصل من الكتف، وكف في الآخر
   [-1, 1].forEach((side) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.43, 1.12, 0);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.56, 0.22), skinMat);
-    arm.position.y = -0.28;
+    // الكتف لازق في الجسم: مفيش فراغ بين الدراع والجسم
+    shoulder.position.set(side * 0.36, 1.1, 0);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.62, 0.24), skinMat);
+    arm.position.y = -0.24;
     arm.castShadow = true;
     shoulder.add(arm);
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.22), skinMat);
-    hand.position.y = -0.62;
+    // كف من نفس لون الدراع بالظبط
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.17, 0.24), skinMat);
+    hand.position.y = -0.6;
     shoulder.add(hand);
     g.add(shoulder);
     limbs.arms.push(shoulder);
@@ -702,12 +704,19 @@ function makePerson(opts) {
     // العصا ماسكة في الكف: بنحطها جوه مفصل الدراع نفسه عشان تتحرك معاه
     const stick = new THREE.Mesh(
       new THREE.CylinderGeometry(0.075, 0.065, 1.15, 7),
-      new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 1, flatShading: true })
+      new THREE.MeshStandardMaterial({ color: 0x7a4a22, roughness: 1, flatShading: true })
     );
     stick.position.set(0, -0.62, 0.16);
     stick.rotation.x = -1.15;
     stick.castShadow = true;
     limbs.arms[1].add(stick);
+    // حلقة غامقة عند المقبض عشان العصا تبان خشب ممسوك
+    const grip = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.085, 0.085, 0.17, 7),
+      new THREE.MeshStandardMaterial({ color: 0x3f2612, roughness: 1, flatShading: true })
+    );
+    grip.position.y = -0.44;
+    stick.add(grip);
     g.userData.stick = stick;
   }
 
