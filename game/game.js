@@ -406,11 +406,94 @@ const el = {
   againBtn: document.getElementById('againBtn'),
 };
 
+
+/* ============================================================
+   الصوت البشري — كل سطر في LINES له ملف صوت جوه التطبيق
+   (مفيش نت، مفيش أي طلب بره. لو الملف مش موجود، السطر يظهر مكتوب وبس.)
+   ============================================================ */
+
+// ==== VOICE MAP START (بيتولّد أوتوماتيك من voice.py — متعدلوش بإيدك) ====
+const VOICE = {
+  "شيل الطوب يا ابن الكلب... أقصد يا ابن الحاج.": 'voice/g01.mp3',
+  "إنت بتبصلي ليه؟ الطوب مش عاجبك؟": 'voice/g02.mp3',
+  "شغلك ده مش محتاج عقل، عشان كده إنت مناسب جدًا.": 'voice/g03.mp3',
+  "الطوب ده هيبقى هرم. إنت مش هتشوفه.": 'voice/g04.mp3',
+  "سؤال بجد: إنت ليه لسه عايش؟": 'voice/g05.mp3',
+  "كمل كمل، إنت بتعمل حاجة مهمة. مش للدنيا، بس مهمة.": 'voice/g06.mp3',
+  "امبارح كنت بتشكي من ضهرك. النهاردة ضهرك مش بتاعك.": 'voice/g07.mp3',
+  "لو اشتغلت كويس ممكن نبقى نأكلك.": 'voice/g08.mp3',
+  "أنا بحبك والله... بحبك موت. بس متكلمش.": 'voice/g09.mp3',
+  "إنت مش عبد، إنت عبد ومبتفهمش. فرق كبير.": 'voice/g10.mp3',
+  "شيل تاني. أنا مش بتكلم، أنا بوجه.": 'voice/g11.mp3',
+  "مين ده؟ العبد اللي اتكلم؟": 'voice/c01.mp3',
+  "متعرفش مين أنا؟ أنا اللي بيقول للناس إنت مين.": 'voice/c02.mp3',
+  "اتكلم تاني، وأنا أوريك يعني إيه سؤال.": 'voice/c03.mp3',
+  "شيل الطوب يا حبيبي. أنا كنت مكانك... وأسوأ.": 'voice/p01.mp3',
+  "إنت بتتعب عشان أنا أرتاح. دي حكمة قديمة.": 'voice/p02.mp3',
+  "متزعلش، أنا اتظلمت قبلك. وطلعت فوق. إنت كمان ممكن... متبقاش.": 'voice/p03.mp3',
+  "الطوب مش تقيل. اللي تقيل إنك تفتكر إنك إنسان.": 'voice/p04.mp3',
+  "شكرًا على مجهودك. مش هقولها تاني.": 'voice/p05.mp3',
+  "إنت شايف الهرم ده؟ أنا شفته. إنت هتشيله.": 'voice/p06.mp3',
+  "إنت فاكر إنك ملك؟ أنا اللي مسحتك على العرش.": 'voice/v01.mp3',
+  "الملك بيحكم، وأنا بحكم الملك. فهمت ولا أشرحلك بالطوب؟": 'voice/v02.mp3',
+  "كل اللي تحتك ملكك. وكل اللي فوقك... أنا.": 'voice/v03.mp3',
+  "قعدتك حلوة؟ أنا اللي جبتها. وأنا اللي هشيلها.": 'voice/v04.mp3',
+  "أيوه يا مولاي.": 'voice/s01.mp3',
+  "حاضر يا مولاي.": 'voice/s02.mp3',
+  "من عنيا يا مولاي.": 'voice/s03.mp3',
+  "افتح عينك. الطوب هناك، والحيطة هناك. مش محتاج تفكر كتير.": 'voice/n01.mp3',
+  "القائد شتمك قدام الكل. روّح له واقتله. مفيش محكمة، ومفيش سؤال.": 'voice/n02.mp3',
+  "الملك مات. مفيش ملك. ... إنت أقرب واحد للعرش.": 'voice/n03.mp3',
+  "أول قرار ليك كملك: محدش يقعد.": 'voice/n04.mp3',
+  "قوم من العرش. العرش مش بتاعك، العرش بتاعي أنا.": 'voice/n05.mp3',
+  "قرب شوية. الضرب من بعيد مش بيمسك.": 'voice/n06.mp3',
+  "... كنت فاكر إنك مش هتقدر.": 'voice/n07.mp3',
+  "... ده مش عدل.": 'voice/n08.mp3',
+  "أهو ده اللي أنا بقوله. اشتغلت. يعني ممكن تشتغل. يعني إنت مش غبي، إنت بس كسول.": 'voice/n09.mp3',
+};
+// ==== VOICE MAP END ====
+
+const Voice = {
+  cache: {},
+  cur: null,
+  muted: false,
+  init() {
+    if (this.ready) return;
+    this.ready = true;
+    for (const k in VOICE) {
+      const a = new Audio(VOICE[k]);
+      a.preload = 'auto';
+      this.cache[VOICE[k]] = a;
+    }
+  },
+  // بيرجع طول الملف بالثواني (أو تقدير) عشان السطر المكتوب يفضل على الشاشة مع الصوت
+  play(text) {
+    const src = VOICE[text];
+    if (!src || this.muted) return 0;
+    let a = this.cache[src];
+    if (!a) { a = new Audio(src); a.preload = 'auto'; this.cache[src] = a; }
+    try {
+      if (this.cur && this.cur !== a) this.cur.pause();
+      a.currentTime = 0;
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(function () {});
+      this.cur = a;
+    } catch (e) { return 0; }
+    const d = a.duration;
+    if (isFinite(d) && d > 0) return d + 0.5;
+    return text.length / 13 + 1.3;
+  },
+  stop() {
+    if (this.cur) { try { this.cur.pause(); this.cur.currentTime = 0; } catch (e) {} this.cur = null; }
+  },
+};
+
 function say(who, text, seconds) {
   el.subWho.textContent = who;
   el.subText.textContent = text;
   el.sub.classList.remove('hide');
-  game.subTimer = seconds || 4.2;
+  const voiced = Voice.play(text);           // صوت لو السطر له تسجيل
+  game.subTimer = Math.max(seconds || 4.2, voiced);
 }
 
 function setAct(n) {
@@ -910,6 +993,7 @@ const Sound = {
 
 function begin() {
   Sound.init();
+  Voice.init();
   if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume();
   resize();
   resetGame();
@@ -917,7 +1001,7 @@ function begin() {
 
 el.playBtn.addEventListener('click', begin);
 el.againBtn.addEventListener('click', begin);
-window.addEventListener('pointerdown', () => { Sound.init(); if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume(); }, { once: true });
+window.addEventListener('pointerdown', () => { Voice.init(); Sound.init(); if (Sound.ac && Sound.ac.state === 'suspended') Sound.ac.resume(); }, { once: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) endStick(); });
 
 resize();
@@ -936,4 +1020,6 @@ window.DBG = {
   // بنحرك منطق اللعبة من غير ما نستنى الرسم (للتجربة الآلية بس)
   tick: (n, dt) => { for (let i = 0; i < (n || 1); i++) update(dt || 0.05); },
   say: (who, text) => say(who, text, 30),
+  voice: (text) => ({ src: VOICE[text] || null, secs: Voice.play(text) }),
+  voiceCount: () => Object.keys(VOICE).length,
 };
