@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.manara.toobdam"
-    android:versionCode="10"
-    android:versionName="1.9">
+    android:versionCode="12"
+    android:versionName="2.1">
     <!-- المايك بس: تحويل كلام اللاعب لنص. مفيش إنترنت. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />

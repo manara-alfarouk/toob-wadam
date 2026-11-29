@@ -130,6 +130,45 @@ LINES.crowdShock = [
   'أنا مش شايف حاجة. أنت شوفت حاجة؟',
 ];
 
+// العبد الجديد: بيتوسل أول ما يدخل
+LINES.slavesBeg = [
+  'معلش يا مولاي... أنا لسه جاي. والله لسه جاي.',
+  'أنا كنت في السوق. كنت بشتري بصل. بصل وبس.',
+  'أنا عندي عيلة. مش فاكر أسماءهم، بس عندي.',
+  'أنا ممكن أفيدك. أنا بعرف أقرأ. تقريبًا. بحروف.',
+  'أنا مش زي اللي كان هنا. أنا أسوأ، بس أسرع.',
+  'متبصليش كده. أنا مبسوط. أنا مبسوط جدًا إني هنا.',
+  'أنا آسف على كل حاجة عملتها. وأنا لسه معملتهاش.',
+];
+// وهو شايل: بيكمل كلام وهو بيمشي
+LINES.slavesOut = [
+  'أنا شايل. أنا شايل! بص، أنا شايل.',
+  'مش مهم الطوب. المهم إني مبسوط. أنا مبسوط؟',
+  'الحيطة دي عالية. أنا مش عالي. إحنا مش متفقين.',
+  'أنا لو مت، مين هيشيل الباقي؟',
+  'شكرًا على الفرصة. بجد. أول فرصة في حياتي.',
+  'أنا بحب الشغل ده أكتر من أهلي. مش صعب، أهلي بعيدين.',
+];
+LINES.slaves.push(
+  'أنا مش بفهم، بس أنا موافق.',
+  'تمام يا مولاي. الطوب مش هيمشي لوحده.',
+  'الله يطول في عمرك... أو ما يطولش، مش مشكلتي.'
+);
+LINES.vizier.push(
+  'أنا مش بحب الدم. بس مش بعدد عليه.',
+  'الملك الجديد بيبدأ دايمًا بحماس. وبينتهي دايمًا بالطوب.',
+  'إنت لسه مبتدئ. أنا بقالي سنين ببتدي.',
+  'خد راحتك في العرش. أنا هقعد جانبك. دايماً جانبك.'
+);
+
+// بيختار جملة مسجّلة بس — عشان مفيش سطر بيطلع ساكت
+function pickVoiced(list, fallback) {
+  const ok = (list || []).filter(function (t) { return !!VOICE[t]; });
+  if (ok.length) return pickLine(ok);
+  if (fallback) return pickVoiced(fallback);
+  return null;
+}
+
 // اختيار جملة من غير تكرار اللي فاتت
 function pickLine(list) {
   if (list.length === 1) return list[0];
@@ -403,6 +442,7 @@ stallXs.forEach(function (x, k) {
   jar.position.set(x, 1.3, z - 0.4);
   jar.castShadow = true;
   city.add(jar);
+  solid(x, z, 2.6, 2.0);
 });
 
 // صف سوق تاني على الشمال — عشان الشارع يبقى شارع مش صف واحد
@@ -875,6 +915,99 @@ const knife = new THREE.Group();
   scene.add(knife);
 }
 
+/* ============================================================
+   خد مكانه: بعد ما الحارس يقع، حد جديد بيدخل الحوش ويشيل مكانه
+   ============================================================ */
+
+const beat = {
+  state: 'idle',     // idle | arrive | beg | work | pile | haul | done
+  slave: null,
+  brick: null,
+  timer: 0,
+};
+
+function startReplaceBeat() {
+  if (beat.state !== 'idle') return;
+  beat.state = 'arrive';
+  const s = makePerson({ color: 0xd9a066, bodyH: 1.05 });
+  s.position.set(0, 0, 14.6);
+  scene.add(s);
+  beat.slave = s;
+  // طوبة على دماغه زي باقي العبيد
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.3), new THREE.MeshStandardMaterial({ color: C.brick }));
+  b.position.y = 1.86;
+  s.add(b);
+  beat.brick = b;
+  el.actionBtn.classList.remove('hide');
+  el.actionBtn.textContent = 'اشتم';
+  say('', 'الباب اتفتح. حد جديد داخل الحوش، وماسك طوبة.', 3.4);
+  refreshGoal();
+}
+
+// بيحرك العبد الجديد في مراحل المشهد
+function updateBeat(dt) {
+  if (beat.state === 'idle' || beat.state === 'done') return;
+  const s = beat.slave;
+  if (!s) return;
+
+  const walkTo = function (tx, tz, speed) {
+    const dx = tx - s.position.x;
+    const dz = tz - s.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.35) return true;
+    const step = Math.min(d, speed * dt);
+    s.position.x += (dx / d) * step;
+    s.position.z += (dz / d) * step;
+    s.rotation.y = Math.atan2(dx, dz);
+    animateWalk(s, true, performance.now() / 120);
+    return false;
+  };
+
+  if (beat.state === 'arrive') {
+    if (walkTo(0, 6.2, 2.6)) {
+      beat.state = 'beg';
+      animateWalk(s, false, 0);
+      // بيبص للاعب وهو بيتوسل، وبيوطّي نفسه
+      s.rotation.y = Math.atan2(player.position.x - s.position.x, player.position.z - s.position.z);
+      s.scale.set(1, 0.78, 1);
+      s.rotation.x = 0.16;
+      say('عبد', pickVoiced(LINES.slavesBeg, LINES.slaves), 3.0);
+      refreshGoal();
+    }
+  } else if (beat.state === 'work') {
+    // بيشيل مكانك: رايح للكومة
+    if (walkTo(pile.position.x, pile.position.z + 1.2, 2.6)) {
+      beat.state = 'haul';
+      animateWalk(s, false, 0);
+    }
+  } else if (beat.state === 'haul') {
+    if (walkTo(dropZone.position.x, dropZone.position.z - 1.2, 2.6)) {
+      beat.state = 'done';
+      animateWalk(s, false, 0);
+      s.remove(beat.brick);
+      const pl = pickVoiced(LINES.player);
+      if (pl) say('إنت', pl, 4);
+      refreshGoal();
+      // الفصل اللي بعده يفتح
+      if (game.act === 1) setTimeout(function () { if (game.act === 1) startMission(); }, 3200);
+    }
+  }
+}
+
+// اللاعب بيشتم العبد الجديد: نفس كلام الحارس، بس المرة دي من بقه هو
+function curseNewSlave() {
+  if (beat.state !== 'beg') return;
+  beat.state = 'work';
+  beat.slave.scale.set(1, 1, 1);
+  beat.slave.rotation.x = 0;
+  say('إنت', pickVoiced(LINES.guard), 3.6);
+  el.actionBtn.classList.add('hide');
+  const out = pickVoiced(LINES.slavesOut, LINES.slaves);
+  if (out) say('عبد', out, 3.0);
+  hitPerson(beat.slave, player.position.x, player.position.z, 0.5);
+  refreshGoal();
+}
+
 // زحمة: ناس بتمشي في مسارات في المدينة — رايحة جاية، مش بتلف في دواير
 const LANES = [
   [[6.6, 13], [6.6, -9]],
@@ -941,6 +1074,7 @@ const game = {
 const el = {
   hud: document.getElementById('hud'),
   actPill: document.getElementById('actPill'),
+  goalText: document.getElementById('goalText'),
   bricks: document.getElementById('bricks'),
   hpbar: document.getElementById('hpbar'),
   sub: document.getElementById('sub'),
@@ -1060,6 +1194,26 @@ const VOICE = {
   "إيه ده؟! إيه اللي بيحصل ده؟": 'voice/r18.mp3',
   "يا نهار اسود، ده عمل إيه؟": 'voice/r19.mp3',
   "لا لا لا، ده كلام تاني.": 'voice/r20.mp3',
+  "معلش يا مولاي... أنا لسه جاي. والله لسه جاي.": 'voice/sb01.mp3',
+  "أنا كنت في السوق. كنت بشتري بصل. بصل وبس.": 'voice/sb02.mp3',
+  "أنا عندي عيلة. مش فاكر أسماءهم، بس عندي.": 'voice/sb03.mp3',
+  "أنا ممكن أفيدك. أنا بعرف أقرأ. تقريبًا. بحروف.": 'voice/sb04.mp3',
+  "أنا مش زي اللي كان هنا. أنا أسوأ، بس أسرع.": 'voice/sb05.mp3',
+  "متبصليش كده. أنا مبسوط. أنا مبسوط جدًا إني هنا.": 'voice/sb06.mp3',
+  "أنا آسف على كل حاجة عملتها. وأنا لسه معملتهاش.": 'voice/sb07.mp3',
+  "أنا شايل. أنا شايل! بص، أنا شايل.": 'voice/so01.mp3',
+  "مش مهم الطوب. المهم إني مبسوط. أنا مبسوط؟": 'voice/so02.mp3',
+  "الحيطة دي عالية. أنا مش عالي. إحنا مش متفقين.": 'voice/so03.mp3',
+  "أنا لو مت، مين هيشيل الباقي؟": 'voice/so04.mp3',
+  "شكرًا على الفرصة. بجد. أول فرصة في حياتي.": 'voice/so05.mp3',
+  "أنا بحب الشغل ده أكتر من أهلي. مش صعب، أهلي بعيدين.": 'voice/so06.mp3',
+  "أنا مش بفهم، بس أنا موافق.": 'voice/s04.mp3',
+  "تمام يا مولاي. الطوب مش هيمشي لوحده.": 'voice/s05.mp3',
+  "الله يطول في عمرك... أو ما يطولش، مش مشكلتي.": 'voice/s06.mp3',
+  "أنا مش بحب الدم. بس مش بعدد عليه.": 'voice/v05.mp3',
+  "الملك الجديد بيبدأ دايمًا بحماس. وبينتهي دايمًا بالطوب.": 'voice/v06.mp3',
+  "إنت لسه مبتدئ. أنا بقالي سنين ببتدي.": 'voice/v07.mp3',
+  "خد راحتك في العرش. أنا هقعد جانبك. دايماً جانبك.": 'voice/v08.mp3',
 };
 // ==== VOICE MAP END ====
 
@@ -1375,6 +1529,26 @@ const Speech = {
 // كل الكلام في اللعبة بيمر من هنا
 function say(who, text, seconds) { Speech.push(who, text, seconds); }
 
+// الهدف اللي على الشاشة دلوقتي — من نفس قايمة المراحل
+function currentGoal() {
+  if (game.act === 1) {
+    if (beat.state === 'arrive' || beat.state === 'beg') return 'خد مكان الحارس';
+    if (beat.state === 'work' || beat.state === 'haul') return 'خليه هو اللي يشيل';
+    if (game.bricks < SETTINGS.bricksNeeded) return 'شيل ' + game.bricks + '/' + SETTINGS.bricksNeeded + ' طوب';
+    if (!game.hasKnife && !game.guardDead) return 'خد السكينة من الأرض';
+    if (!game.guardDead) return 'اقتل الحارس';
+    return 'خد مكانه';
+  }
+  if (game.act === 2) return 'اقتل القائد';
+  if (game.act === 3) return 'نزّل كلمة (' + game.shoutCount + '/3)';
+  if (game.act === 4) return 'اقتل الوزير';
+  return '';
+}
+
+function refreshGoal() {
+  if (el.goalText) el.goalText.textContent = currentGoal();
+}
+
 function setAct(n) {
   game.act = n;
   if (n === 1) el.actPill.textContent = 'العبد';
@@ -1382,10 +1556,12 @@ function setAct(n) {
   if (n === 3) el.actPill.textContent = 'الملك';
   if (n === 4) el.actPill.textContent = 'اللي فوقك';
   updateHud();
+  refreshGoal();
   if (n >= 2) saveProgress();
 }
 
 function updateHud() {
+  refreshGoal();
   el.bricks.textContent = game.act === 1
     ? game.bricks + '/' + SETTINGS.bricksNeeded
     : (game.act === 2 || game.act === 4)
@@ -1402,6 +1578,13 @@ function resetGame(silent) {
   game.carrying = false;
   game.shoutCount = 0;
   game.guardTimer = 3;
+  game.guardDead = false;
+  game.hasKnife = false;
+  guard.visible = true;
+  guard.position.set(-1.4, 0, 2.9);
+  guard.rotation.set(0, 2.4, 0);
+  guard.userData.fallT = 0;
+  knife.visible = true;
   game.busy = false;
   carriedBrick.visible = false;
   player.position.set(0, 0, 4.2);
@@ -1585,7 +1768,8 @@ el.micBtn.addEventListener('click', Mic.toggle);
 function doAction() {
   if (game.state !== 'play' || game.busy) return;
 
-  if (game.act === 1 && game.hasKnife) stabGuard();
+  if (game.act === 1 && beat.state === 'beg') curseNewSlave();
+  else if (game.act === 1 && game.hasKnife) stabGuard();
   else if (game.act === 2) strike(commander);
   else if (game.act === 4) strike(vizier);
   else if (game.act === 3) shout();
@@ -1620,6 +1804,8 @@ function stabGuard() {
   setTimeout(function () {
     say('واحد من الناس', pickLine(LINES.crowdShock), 3.4);
   }, 4200);
+  // وبعدها حد جديد بيدخل ياخد مكانه
+  setTimeout(startReplaceBeat, 2600);
   updateHud();
 }
 
@@ -1807,6 +1993,22 @@ function moveCrowd(dt) {
   }
 }
 
+// بتحط طوبة رقم n في الحيطة (نفس المكان كل مرة، عشان الاستكمال يطلع زي الأصل)
+function placeWallBrick(n) {
+  if (!n || n < 1) return;
+  wallHeight += 0.34;
+  const b = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.3, 0.42),
+    new THREE.MeshStandardMaterial({ color: C.brick, roughness: .95 })
+  );
+  const row = Math.floor((n - 1) / 5);
+  const col = (n - 1) % 5;
+  b.position.set(-1.3 + col * 0.66, 0.16 + row * 0.31, 0);
+  b.castShadow = true;
+  b.receiveShadow = true;
+  wallGroup.add(b);
+}
+
 function update(dt) {
   // الوقت
   game.strikeTimer = Math.max(0, game.strikeTimer - dt);
@@ -1840,6 +2042,9 @@ function update(dt) {
   /* ---- الضربات: ارتداد وارتجاف ---- */
   updateHits(dt);
 
+  /* ---- مشهد خد مكانه ---- */
+  updateBeat(dt);
+
   /* ---- الزحمة: ناس بتمشي في مساراتها ---- */
   moveCrowd(dt);
 
@@ -1858,18 +2063,9 @@ function update(dt) {
       carriedBrick.visible = false;
       game.bricks++;
       Sound.drop();
+      if (game.act >= 1) saveProgress();
       // الحيطة بتعلى
-      wallHeight += 0.34;
-      const b = new THREE.Mesh(
-        new THREE.BoxGeometry(0.62, 0.3, 0.42),
-        new THREE.MeshStandardMaterial({ color: C.brick, roughness: .95 })
-      );
-      const row = Math.floor((game.bricks - 1) / 5);
-      const col = (game.bricks - 1) % 5;
-      b.position.set(-1.3 + col * 0.66, 0.16 + row * 0.31, 0);
-      b.castShadow = true;
-      b.receiveShadow = true;
-      wallGroup.add(b);
+      placeWallBrick(game.bricks);
       updateHud();
       if (game.bricks >= SETTINGS.bricksNeeded) {
         game.busy = true;
@@ -2039,6 +2235,12 @@ function update(dt) {
   }
 
   /* ---- الكاميرا ---- */
+  // كاميرا تصوير للتجربة بس (مش مستخدمة في اللعب)
+  if (photoCam) {
+    camera.position.set(photoCam.p[0], photoCam.p[1], photoCam.p[2]);
+    camera.lookAt(photoCam.t[0], photoCam.t[1], photoCam.t[2]);
+    return;
+  }
   // على العرش الكاميرا تبعد شوية عشان تشوف الملك والعبيد اللي قدامه
   const onThrone = game.act === 3;
   const wide = window.innerWidth > window.innerHeight;   // شاشة أفقية
@@ -2140,7 +2342,7 @@ const SAVE_KEY = 'save';
 
 // بنحفظ بعد كل فصل، عشان "استمر" يرجعه لنفس المكان
 function saveProgress() {
-  Store.set(SAVE_KEY, { act: game.act, bricks: game.bricks, kills: game.kills, hp: game.hp });
+  Store.set(SAVE_KEY, { act: game.act, bricks: game.bricks, kills: game.kills, hp: game.hp, guardDead: !!game.guardDead, hasKnife: !!game.hasKnife });
   refreshContinue();
 }
 
@@ -2152,14 +2354,32 @@ function clearProgress() {
 // زرار "استمر" بيظهر بس لو فيه حاجة محفوظة
 function refreshContinue() {
   const s = Store.get(SAVE_KEY, null);
-  el.continueBtn.classList.toggle('hide', !s || s.act < 2);
+  el.continueBtn.classList.toggle('hide', !s || !(s.act >= 2 || s.bricks > 0 || s.guardDead));
 }
 
 // بيرجع اللعب من الفصل اللي كان فيه
 function resumeGame() {
   const s = Store.get(SAVE_KEY, null);
-  if (!s || s.act < 2) return false;
+  if (!s || !(s.act >= 2 || s.bricks > 0 || s.guardDead)) return false;
   begin(true);                       // من غير الكلام الافتتاحي
+  // الفصل الأول: نرجّع الطوب اللي شيله والحيطة زي ما كانت
+  if (s.act <= 1) {
+    game.bricks = s.bricks || 0;
+    for (let i = 1; i <= game.bricks; i++) placeWallBrick(i);
+    if (s.guardDead) {
+      game.guardDead = true;
+      game.kills = s.kills || 0;
+      game.hasKnife = true;
+      guard.visible = false;
+      guard.position.y = 0.28;
+      guard.rotation.x = -1.5;
+      knife.visible = false;
+      el.actionBtn.classList.remove('hide');
+      setTimeout(function () { startReplaceBeat(); }, 900);
+    }
+    updateHud();
+    return true;
+  }
   game.bricks = s.bricks || 0;
   game.kills = s.kills || 0;
   game.hp = Math.max(35, s.hp || SETTINGS.playerHp);
@@ -2260,7 +2480,10 @@ requestAnimationFrame(loop);
 
 // أدوات للتجربة من الكونسول
 window.game = game;
+let photoCam = null;
 window.DBG = {
+  cam: (px, py, pz, tx, ty, tz) => { photoCam = { p: [px, py, pz], t: [tx, ty, tz] }; },
+  camOff: () => { photoCam = null; },
   act: (n) => { if (n === 2) startMission(); else if (n === 3) becomeKing(); else if (n === 4) meetVizier(); },
   pos: () => player.position,
   state: () => ({ act: game.act, hp: game.hp, bricks: game.bricks, carrying: game.carrying, enemyHp: game.enemyHp, kills: game.kills, state: game.state }),
